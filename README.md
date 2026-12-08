@@ -11,7 +11,9 @@ GStreamer. Se parece a Goodvibes: arriba la radio que suena y el tema, abajo
 la lista de radios. Slackware 15.0 no trae ningún programa así, y BatRadio
 anda bien en una máquina vieja de 32 bits con poca memoria.
 
-<p align="center"><img src="data/screenshots/principal.png" alt="BatRadio sonando, con la lista de radios" width="390"></p>
+| Sonando | La lista, con las radios de Uruguay arriba |
+|---|---|
+| <img src="data/screenshots/principal.png" width="390" alt="BatRadio sonando: la radio, el tema y la lista"> | <img src="data/screenshots/lista.png" width="390" alt="La lista de radios, con las de Uruguay arriba"> |
 
 ## La familia
 
@@ -54,7 +56,8 @@ en las etapas siguientes (ver [Plan](#plan)).
   el volumen; en el medio la **lista de radios**; abajo, en la barra de
   estado, si está sonando, conectando o cargando, el formato (*MP3 ·
   128 kbps*) y el volumen.
-- **Viene con radios de Uruguay** arriba de todo: Océano FM, Radio Pipí
+- **Viene con radios de Uruguay** arriba de todo (en *Estilo*, «Uruguay» y
+  «Pública»): Océano FM, Radio Pipí
   Cucú y las cuatro públicas (Radio Uruguay, Radio Clásica, Radio Cultura
   y Babel).
 - **Y con radios de varios estilos** para empezar: ecléctica, rock,
@@ -274,7 +277,7 @@ batradio misradios.m3u                       # agrega las radios de la lista
 ## Estructura
 
 ```
-data/           lanzador .desktop, radios.m3u (las radios de ejemplo) y capturas
+data/           lanzador .desktop, radios.m3u (las radios de ejemplo), ícono y capturas
 po/             traducciones (plantilla .pot y un .po por idioma)
 slackbuild/     SlackBuild y build-all.sh para el paquete .tgz
 install.sh      instalador; uninstall.sh lo deshace
@@ -291,29 +294,35 @@ src/tbstyle.c   barra de herramientas normal o compacta (igual en la familia)
 src/prefs.c     preferencias
 ```
 
+```
+data/icons/     el ícono y el logo (SVG y PNG de 16 a 256 px)
+data/icons/make_icons.py  los dibuja, igual en toda la familia (make icons)
+```
+
 Para probar sin placa de sonido (en una máquina virtual, por ejemplo):
 `BATRADIO_AUDIO_SINK=fakesink ./batradio`.
 
 ## Ícono
 
-Como en toda la familia, hay dos dibujos en `data/icons/make_icons.py`, el
-mismo archivo en los ocho programas (estilo GNUstep / WindowMaker: luz
-arriba a la izquierda, sombra suave y contorno fino):
+Hay dos dibujos, los dos en `data/icons/make_icons.py`, el mismo archivo en
+los ocho programas de la familia, así todos siguen siendo del mismo juego
+(estilo GNUstep / WindowMaker: luz arriba a la izquierda, sombra suave y
+contorno fino):
 
 - **El ícono** (`batradio.svg` y PNG de 16 a 256 px): la radio de mesa de
-  madera en grande (parlante, dial y antena), con el murciélago chico
-  volando abajo a la izquierda. Es el de la ventana, la barra de tareas, el
+  madera en grande (parlante de tela, dial con la aguja roja, dos perillas
+  y la antena), con el murciélago chico volando abajo a la izquierda; de
+  16 a 24 px, solo la radio. Es el de la ventana, la barra de tareas, el
   menú y el dock de WindowMaker.
-- **El logo** (`batradio-logo.svg` y PNG de 48 a 256 px): el murciélago
-  orejón volando con las alas abiertas y la radio abajo a la derecha, con
-  la antena apoyada contra el hocico. Va en *Ayuda → Acerca de* y en este
-  README.
+- **El logo** (`batradio-logo.svg` y PNG de 48 a 256 px): un murciélago
+  orejón gris, de orejas rosadas enormes, volando con las alas abiertas, y
+  la radio abajo a la derecha, con la antena apoyada contra el hocico. Va
+  en *Ayuda → Acerca de* y en este README.
 
-Los dos llegan con su propio PR, junto con el resto de la familia. Hasta
-entonces la ventana usa el ícono de sonido del tema de íconos. Para
-retocarlos se edita ese archivo y se corre `make icons`. Necesita
-`rsvg-convert` (librsvg, serie l de Slackware; `librsvg2-bin` en
-Debian/Ubuntu).
+Para retocarlos se edita ese archivo y se corre `make icons`.
+Necesita `rsvg-convert` (librsvg, serie l de Slackware; `librsvg2-bin` en
+Debian/Ubuntu). `python3 data/icons/make_icons.py --hoja logos.png` dibuja
+los ocho juntos, íconos y logos.
 
 ## Licencia
 

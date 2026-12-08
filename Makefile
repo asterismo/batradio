@@ -36,10 +36,7 @@ OBJ = $(SRC:.c=.o)
 HDR = src/batradio.h src/tbstyle.h
 
 ICON_SIZES = 16 22 24 32 48 64 128 256
-# el ícono (batradio) y el logo (batradio-logo) los agrega el PR del logo;
-# hasta entonces se instala lo que haya
-ICONS     := $(wildcard data/icons/hicolor/*/apps/$(APP).png data/icons/hicolor/*/apps/$(APP)-logo.png \
-                        data/icons/hicolor/scalable/apps/$(APP).svg data/icons/hicolor/scalable/apps/$(APP)-logo.svg)
+LOGO_SIZES = 48 64 128 256
 LINGUAS   := $(shell cat po/LINGUAS 2>/dev/null)
 MO         = $(foreach l,$(LINGUAS),locale/$(l)/LC_MESSAGES/$(APP).mo)
 MSGFMT    := $(shell command -v msgfmt 2>/dev/null)
@@ -85,17 +82,24 @@ pot:
 # Regenera el logo (estilo GNUstep, igual en toda la familia) desde
 # data/icons/make_icons.py; necesita rsvg-convert
 icons:
-	@test -f data/icons/make_icons.py || { echo "Todavía no está data/icons/make_icons.py (viene con el PR del logo)"; exit 1; }
 	python3 data/icons/make_icons.py
 
 install: all
 	install -Dm755 $(APP) $(DESTDIR)$(BINDIR)/$(APP)
 	install -Dm644 data/$(APP).desktop $(DESTDIR)$(DATADIR)/applications/$(APP).desktop
 	install -Dm644 data/radios.m3u $(DESTDIR)$(PKGDATADIR)/radios.m3u
-	# el ícono y el logo: los que estén (data/icons/hicolor/NxN/apps/)
-	for f in $(ICONS); do \
-		install -Dm644 $$f $(DESTDIR)$(DATADIR)/icons/$${f#data/icons/}; \
+	for s in $(ICON_SIZES); do \
+		install -Dm644 data/icons/hicolor/$${s}x$${s}/apps/$(APP).png \
+			$(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/$(APP).png; \
 	done
+	install -Dm644 data/icons/hicolor/scalable/apps/$(APP).svg \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP).svg
+	for s in $(LOGO_SIZES); do \
+		install -Dm644 data/icons/hicolor/$${s}x$${s}/apps/$(APP)-logo.png \
+			$(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/$(APP)-logo.png; \
+	done
+	install -Dm644 data/icons/hicolor/scalable/apps/$(APP)-logo.svg \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP)-logo.svg
 	for m in $(wildcard locale/*/LC_MESSAGES/$(APP).mo); do \
 		l=$${m#locale/}; l=$${l%%/*}; \
 		install -Dm644 $$m $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(APP).mo; \
