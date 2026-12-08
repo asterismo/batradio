@@ -1,4 +1,16 @@
 #EXTM3U
+#EXTINF:-1 group-title="Uruguay",Océano FM 93.9
+https://oceano-2.nty.uy/netradio/listen.mp3
+#EXTINF:-1 group-title="Uruguay",Radio Pipí Cucú
+https://comodin.uy/radio/8000/128.mp3
+#EXTINF:-1 group-title="Uruguay · públicas",Radio Uruguay 1050 AM
+https://radios.iwstreaming.uy/8036/stream
+#EXTINF:-1 group-title="Uruguay · públicas",Radio Clásica 650 AM
+https://radios.iwstreaming.uy/8032/stream
+#EXTINF:-1 group-title="Uruguay · públicas",Radio Cultura 1290 AM
+https://radios.iwstreaming.uy/8034/stream
+#EXTINF:-1 group-title="Uruguay · públicas",Babel 97.1 FM
+https://radios.iwstreaming.uy/8030/stream
 #EXTINF:-1 group-title="Ecléctica",Radio Paradise
 https://stream.radioparadise.com/mp3-128
 #EXTINF:-1 group-title="Ecléctica",FIP

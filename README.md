@@ -54,11 +54,15 @@ en las etapas siguientes (ver [Plan](#plan)).
   el volumen; en el medio la **lista de radios**; abajo, en la barra de
   estado, si está sonando, conectando o cargando, el formato (*MP3 ·
   128 kbps*) y el volumen.
-- **Viene con radios de varios estilos** para empezar: ecléctica, rock,
+- **Viene con radios de Uruguay** arriba de todo: Océano FM, Radio Pipí
+  Cucú y las cuatro públicas (Radio Uruguay, Radio Clásica, Radio Cultura
+  y Babel).
+- **Y con radios de varios estilos** para empezar: ecléctica, rock,
   metal, pop, jazz, soul y funk, clásica, electrónica, ambient, lounge,
   folk, músicas del mundo, reggae y años 70 (Radio Paradise, FIP, France
   Musique, Radio Swiss Jazz/Classic/Pop y varias de SomaFM). Todas
-  transmiten en MP3, así que alcanza con gst-plugins-good. Se quitan con
+  transmiten en MP3 (también las de Uruguay), así que alcanza con
+  gst-plugins-good. Se quitan con
   *Supr* y se agregan otras con *Ctrl+L*.
 - **Escuchar**: doble clic o *Enter* en la lista, *Espacio* para
   escuchar o parar, *Ctrl+←* / *Ctrl+→* para la radio anterior o la
