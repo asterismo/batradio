@@ -1,0 +1,19 @@
+# HOW TO EDIT THIS FILE:
+# The "handy ruler" below makes it easier to edit a package description.
+# Line up the first '|' above the ':' following the base package name, and
+# the '|' on the right side marks the last column you can put a character in.
+# You must make exactly 11 lines for the formatting to be correct.  It's also
+# customary to leave one space after the ':' except on otherwise blank lines.
+
+        |-----handy-ruler------------------------------------------------------|
+batradio: batradio (reproductor de radio por internet liviano)
+batradio:
+batradio: BatRadio es un reproductor de radio por internet en C con GTK2 y
+batradio: GStreamer, pensado para maquinas viejas. Trae una lista de radios
+batradio: de varios estilos, muestra el tema que suena, abre listas .m3u,
+batradio: .pls y .xspf y vuelve a conectar sola si la radio se corta.
+batradio: Necesita gst-plugins-good; para AAC, gst-plugins-libav.
+batradio:
+batradio: Homepage: https://github.com/asterismo/batradio
+batradio:
+batradio:
