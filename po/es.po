@@ -1,0 +1,468 @@
+# Spanish translations for batradio (español rioplatense).
+# Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+# This file is distributed under the same license as batradio.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: batradio 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/asterismo/batradio/issues\n"
+"POT-Creation-Date: 2026-12-08 15:16-0300\n"
+"PO-Revision-Date: 2026-12-08 15:08-0300\n"
+"Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/main.c:21
+#, c-format
+msgid ""
+"Usage: %s [ADDRESS | FILE.m3u | FILE.pls | FILE.xspf ...]\n"
+"\n"
+"Adds each station to the list and plays the last one.\n"
+msgstr ""
+"Uso: %s [DIRECCIÓN | ARCHIVO.m3u | ARCHIVO.pls | ARCHIVO.xspf ...]\n"
+"\n"
+"Agrega cada radio a la lista y pone la última.\n"
+
+#: src/tbstyle.c:240 src/window.c:844
+msgid "_Compact Toolbar"
+msgstr "Barra de herramientas _compacta"
+
+#: src/tbstyle.c:244 src/window.c:844
+msgid "Only small icons in the toolbar, without the names"
+msgstr "Solo íconos chicos en la barra de herramientas, sin los nombres"
+
+#: src/window.c:171
+msgid "Muted"
+msgstr "En silencio"
+
+#: src/window.c:173
+#, c-format
+msgid "Volume %d %%"
+msgstr "Volumen %d %%"
+
+#: src/window.c:228
+msgid "The station does not say what is playing."
+msgstr "La radio no dice qué está sonando."
+
+#: src/window.c:233
+msgid "Connecting…"
+msgstr "Conectando…"
+
+#: src/window.c:236
+#, c-format
+msgid "Loading… %d %%"
+msgstr "Cargando… %d %%"
+
+#: src/window.c:241
+#, c-format
+msgid "It was cut off. Connecting again in %d s (attempt %d)…"
+msgstr "Se cortó. Vuelvo a conectar en %d s (intento %d)…"
+
+#: src/window.c:247 src/window.c:319
+msgid "This station could not be played."
+msgstr "No se pudo escuchar esta radio."
+
+#: src/window.c:250
+msgid "Stopped. Press Space to listen."
+msgstr "Parada. Espacio para escuchar."
+
+#: src/window.c:251
+msgid "Choose a station: double click or Enter."
+msgstr "Elegí una radio: doble clic o Enter."
+
+#: src/window.c:282
+msgid "Playing"
+msgstr "Sonando"
+
+#: src/window.c:284
+msgid "Connecting"
+msgstr "Conectando"
+
+#: src/window.c:285
+msgid "Loading"
+msgstr "Cargando"
+
+#: src/window.c:286
+msgid "Reconnecting"
+msgstr "Reconectando"
+
+#: src/window.c:287
+msgid "Failed"
+msgstr "No se pudo"
+
+#: src/window.c:288
+msgid "Stopped"
+msgstr "Parada"
+
+#: src/window.c:308
+msgid "_Stop"
+msgstr "_Parar"
+
+#: src/window.c:308 src/window.c:830
+msgid "_Play"
+msgstr "_Escuchar"
+
+#: src/window.c:309
+msgid "Stop"
+msgstr "Parar"
+
+#: src/window.c:309
+msgid "Play"
+msgstr "Escuchar"
+
+#: src/window.c:310
+msgid "Stop the radio (Space)"
+msgstr "Parar la radio (Espacio)"
+
+#: src/window.c:310
+msgid "Listen to the chosen station (Space)"
+msgstr "Escuchar la radio elegida (Espacio)"
+
+#: src/window.c:320
+msgid "F5 tries again."
+msgstr "F5 prueba de nuevo."
+
+#: src/window.c:454
+#, c-format
+msgid "%u station added to the list."
+msgid_plural "%u stations added to the list."
+msgstr[0] "Se agregó %u radio a la lista."
+msgstr[1] "Se agregaron %u radios a la lista."
+
+#: src/window.c:607
+#, c-format
+msgid "Remove «%s» from the list?"
+msgstr "¿Quitar «%s» de la lista?"
+
+#: src/window.c:644
+msgid "Add a Station"
+msgstr "Agregar una radio"
+
+#: src/window.c:647
+msgid "_Add and Listen"
+msgstr "_Agregar y escuchar"
+
+#: src/window.c:665
+msgid "If you leave it empty, the station's own name is used"
+msgstr "Si lo dejás vacío, se usa el nombre que da la radio"
+
+#: src/window.c:690
+msgid "_Address:"
+msgstr "_Dirección:"
+
+#: src/window.c:691
+msgid "_Name:"
+msgstr "_Nombre:"
+
+#: src/window.c:692
+msgid "_Style:"
+msgstr "_Estilo:"
+
+#: src/window.c:694
+msgid ""
+"The stream address (http://…) or a .pls, .m3u or .xspf from the station's "
+"page."
+msgstr ""
+"La dirección del sonido (http://…) o un .pls, .m3u o .xspf de la página de "
+"la radio."
+
+#: src/window.c:742
+msgid "Open a List of Stations"
+msgstr "Abrir una lista de radios"
+
+#: src/window.c:750
+msgid "Station lists (.m3u, .pls, .xspf)"
+msgstr "Listas de radios (.m3u, .pls, .xspf)"
+
+#: src/window.c:757
+msgid "All files"
+msgstr "Todos los archivos"
+
+#: src/window.c:799
+msgid "License: GNU GPL version 3 or later"
+msgstr "Licencia: GNU GPL versión 3 o posterior"
+
+#: src/window.c:807
+msgid ""
+"The bat lives by listening.\n"
+"A lightweight internet radio player in GTK2."
+msgstr ""
+"El murciélago vive de escuchar.\n"
+"Reproductor de radio por internet liviano, en GTK2."
+
+#: src/window.c:819
+msgid "_Radio"
+msgstr "_Radio"
+
+#: src/window.c:820
+msgid "_Playback"
+msgstr "Re_producción"
+
+#: src/window.c:821
+msgid "_View"
+msgstr "_Ver"
+
+#: src/window.c:822
+msgid "_Help"
+msgstr "A_yuda"
+
+#: src/window.c:824
+msgid "_Add a Station…"
+msgstr "_Agregar una radio…"
+
+#: src/window.c:824
+msgid "Add a station by its address and listen to it"
+msgstr "Agregar una radio por su dirección y escucharla"
+
+#: src/window.c:825
+msgid "_Open…"
+msgstr "_Abrir…"
+
+#: src/window.c:825
+msgid "Add the stations of a .m3u, .pls or .xspf file"
+msgstr "Agregar las radios de un archivo .m3u, .pls o .xspf"
+
+#: src/window.c:826
+msgid "Copy the A_ddress"
+msgstr "Copiar la _dirección"
+
+#: src/window.c:826
+msgid "Copy the address of the chosen station"
+msgstr "Copiar la dirección de la radio elegida"
+
+#: src/window.c:827
+msgid "_Remove from the List"
+msgstr "_Quitar de la lista"
+
+#: src/window.c:827
+msgid "Remove the chosen station from the list"
+msgstr "Quitar de la lista la radio elegida"
+
+#: src/window.c:828
+msgid "_Quit"
+msgstr "_Salir"
+
+#: src/window.c:831
+msgid "_Reconnect"
+msgstr "_Volver a conectar"
+
+#: src/window.c:831
+msgid "Connect to the station again"
+msgstr "Conectar de nuevo con la radio"
+
+#: src/window.c:832
+msgid "Pre_vious Station"
+msgstr "Radio _anterior"
+
+#: src/window.c:832
+msgid "Listen to the previous station of the list"
+msgstr "Escuchar la radio anterior de la lista"
+
+#: src/window.c:833
+msgid "Ne_xt Station"
+msgstr "Radio _siguiente"
+
+#: src/window.c:833
+msgid "Listen to the next station of the list"
+msgstr "Escuchar la radio siguiente de la lista"
+
+#: src/window.c:834
+msgid "_Louder"
+msgstr "_Más fuerte"
+
+#: src/window.c:835
+msgid "_Softer"
+msgstr "Más _bajo"
+
+#: src/window.c:836
+msgid "_Copy the Song Title"
+msgstr "_Copiar el título del tema"
+
+#: src/window.c:836
+msgid "Copy what is playing, to look it up"
+msgstr "Copiar lo que suena, para buscarlo"
+
+#: src/window.c:838
+msgid "_Keyboard Shortcuts"
+msgstr "_Atajos de teclado"
+
+#: src/window.c:839
+msgid "_About"
+msgstr "Acerca _de"
+
+#: src/window.c:843
+msgid "_Mute"
+msgstr "_Silencio"
+
+#: src/window.c:843
+msgid "No sound (the radio keeps playing)"
+msgstr "Sin sonido (la radio sigue sonando)"
+
+#: src/window.c:920
+msgid "Station"
+msgstr "Radio"
+
+#: src/window.c:934
+msgid "Style"
+msgstr "Estilo"
+
+#: src/window.c:994
+msgid "Volume (+ and -, Ctrl+Up and Ctrl+Down)"
+msgstr "Volumen (+ y -, Ctrl+↑ y Ctrl+↓)"
+
+#: src/window.c:1108
+msgid "Previous"
+msgstr "Anterior"
+
+#: src/window.c:1109
+msgid "Next"
+msgstr "Siguiente"
+
+#: src/window.c:1110
+msgid "Add"
+msgstr "Agregar"
+
+#: src/window.c:1111
+msgid "Open"
+msgstr "Abrir"
+
+#: src/window.c:1112
+msgid "Remove"
+msgstr "Quitar"
+
+#: src/window.c:1113
+msgid "Copy Title"
+msgstr "Copiar título"
+
+#: src/window.c:1114
+msgid "Mute"
+msgstr "Silencio"
+
+#: src/window.c:1154
+msgid "Format and quality of the sound"
+msgstr "Formato y calidad del sonido"
+
+#: src/player.c:219
+msgid "gst-plugins-libav (Slackware) or gstreamer1.0-libav (Debian, Ubuntu)"
+msgstr "gst-plugins-libav (Slackware) o gstreamer1.0-libav (Debian, Ubuntu)"
+
+#: src/player.c:221
+msgid ""
+"gst-plugins-good (Slackware) or gstreamer1.0-plugins-good (Debian, Ubuntu)"
+msgstr ""
+"gst-plugins-good (Slackware) o gstreamer1.0-plugins-good (Debian, Ubuntu)"
+
+#: src/player.c:223
+msgid ""
+"gst-plugins-bad-free (Slackware) or gstreamer1.0-plugins-bad (Debian, Ubuntu)"
+msgstr ""
+"gst-plugins-bad-free (Slackware) o gstreamer1.0-plugins-bad (Debian, Ubuntu)"
+
+#: src/player.c:225
+msgid ""
+"gst-plugins-good and glib-networking (Slackware) or gstreamer1.0-plugins-"
+"good and glib-networking (Debian, Ubuntu)"
+msgstr ""
+"gst-plugins-good y glib-networking (Slackware) o gstreamer1.0-plugins-good y "
+"glib-networking (Debian, Ubuntu)"
+
+#: src/player.c:228
+msgid ""
+"gst-plugins-base (Slackware) or gstreamer1.0-plugins-base (Debian, Ubuntu)"
+msgstr ""
+"gst-plugins-base (Slackware) o gstreamer1.0-plugins-base (Debian, Ubuntu)"
+
+#: src/player.c:230
+msgid ""
+"gst-plugins-good, gst-plugins-bad-free and gst-plugins-libav (Slackware), or "
+"gstreamer1.0-plugins-good, -bad and -libav (Debian, Ubuntu)"
+msgstr ""
+"gst-plugins-good, gst-plugins-bad-free y gst-plugins-libav (Slackware), o "
+"gstreamer1.0-plugins-good, -bad y -libav (Debian, Ubuntu)"
+
+#. TRANSLATORS: %s: lo que falta («AAC decoder»); %s: los paquetes
+#: src/player.c:233
+#, c-format
+msgid "GStreamer is missing: %s. It comes in %s."
+msgstr "A GStreamer le falta: %s. Viene en %s."
+
+#: src/player.c:277
+msgid "The station stopped sending."
+msgstr "La radio dejó de transmitir."
+
+#: src/player.c:354
+msgid "GStreamer could not start (is there a sound card?)."
+msgstr "GStreamer no pudo arrancar (¿hay placa de sonido?)."
+
+#: src/player.c:415
+#, c-format
+msgid "Could not get the station list: %s"
+msgstr "No se pudo bajar la lista de la radio: %s"
+
+#: src/player.c:438 src/player.c:496
+msgid "The station list has no addresses."
+msgstr "La lista de la radio no tiene direcciones."
+
+#: src/player.c:582
+msgid "No sound arrived for 20 seconds."
+msgstr "Hace 20 segundos que no llega sonido."
+
+#: src/player.c:588
+msgid "The station does not answer."
+msgstr "La radio no contesta."
+
+#: src/player.c:592
+msgid "The station sends too slowly."
+msgstr "La radio manda el sonido demasiado lento."
+
+#: src/shortcuts.c:99
+msgid "Outside the menus"
+msgstr "Fuera de los menús"
+
+#: src/shortcuts.c:100
+msgid "Play / stop"
+msgstr "Escuchar / parar"
+
+#: src/shortcuts.c:100
+msgid "Space"
+msgstr "Espacio"
+
+#: src/shortcuts.c:101
+msgid "Louder / softer"
+msgstr "Más fuerte / más bajo"
+
+#: src/shortcuts.c:101
+msgid "+ / -, mouse wheel over the volume"
+msgstr "+ / -, la rueda del mouse sobre el volumen"
+
+#: src/shortcuts.c:102
+msgid "Listen to a station of the list"
+msgstr "Escuchar una radio de la lista"
+
+#: src/shortcuts.c:102
+msgid "Double click, Enter"
+msgstr "Doble clic, Enter"
+
+#: src/shortcuts.c:103
+msgid "Look for a station in the list"
+msgstr "Buscar una radio en la lista"
+
+#: src/shortcuts.c:103
+msgid "Type its name"
+msgstr "Escribir el nombre"
+
+#: src/shortcuts.c:104
+msgid "Add a station"
+msgstr "Agregar una radio"
+
+#: src/shortcuts.c:104
+msgid "Drag its address or a .m3u / .pls file to the window"
+msgstr "Arrastrar su dirección o un .m3u / .pls a la ventana"
+
+#: src/shortcuts.c:138
+msgid "Keyboard Shortcuts"
+msgstr "Atajos de teclado"

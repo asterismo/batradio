@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=BatRadio
+GenericName=Internet Radio
+GenericName[es]=Radio por internet
+Comment=Lightweight GTK2 internet radio player
+Comment[es]=Reproductor de radio por internet liviano, en GTK2
+Exec=batradio %U
+Icon=batradio
+Terminal=false
+StartupNotify=true
+Categories=AudioVideo;Audio;Player;GTK;
+MimeType=audio/x-mpegurl;audio/mpegurl;audio/x-scpls;application/xspf+xml;
+Keywords=radio;internet;stream;music;icecast;shoutcast;
+Keywords[es]=radio;internet;música;emisora;icecast;shoutcast;
