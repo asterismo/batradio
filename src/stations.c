@@ -4,8 +4,9 @@
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  *
  * Se guarda como una .m3u común (se puede abrir con cualquier otro
- * reproductor), con el estilo en group-title:
- *     #EXTINF:-1 group-title="Jazz",Radio Swiss Jazz
+ * reproductor), con el estilo en group-title, el ícono en tvg-logo (como
+ * las listas de IPTV) y la página de la radio en homepage:
+ *     #EXTINF:-1 homepage="https://www.radioswissjazz.ch" group-title="Jazz",Radio Swiss Jazz
  *     https://stream.srg-ssr.ch/m/rsj/mp3_128
  * La primera vez se arranca con las radios de ejemplo de
  * PKGDATADIR/radios.m3u (o data/radios.m3u, sin instalar).
@@ -21,9 +22,28 @@ stations_append(GtkListStore *store, GtkTreeIter *it, const char *name, const ch
 
     if (!it)
         it = &tmp;
+    GdkPixbuf  *logo = logos_get(uri, 24);
+
     gtk_list_store_insert_with_values(store, it, -1, ST_ICON, NULL, ST_NAME, name,
                                       ST_GENRE, genre ? genre : "", ST_URI, uri,
-                                      ST_AUTO, autoname, -1);
+                                      ST_AUTO, autoname, ST_LOGO, logo, -1);
+    if (logo)
+        g_object_unref(logo);
+}
+
+void
+stations_append_entry(GtkListStore *store, GtkTreeIter *it, PlEntry *e)
+{
+    GtkTreeIter tmp;
+    char       *host = NULL;
+
+    if (!it)
+        it = &tmp;
+    if (!e->title)
+        host = uri_host(e->uri);
+    stations_append(store, it, e->title ? e->title : host, e->genre, e->uri, e->title == NULL);
+    gtk_list_store_set(store, it, ST_LOGO_URL, e->logo, ST_HOMEPAGE, e->homepage, -1);
+    g_free(host);
 }
 
 static void
@@ -31,34 +51,48 @@ fill(GtkListStore *store, Playlist *pl)
 {
     guint i;
 
-    for (i = 0; pl && i < pl->entries->len; i++) {
-        PlEntry *e = g_ptr_array_index(pl->entries, i);
-        char    *host = NULL;
-        if (!e->title)
-            host = uri_host(e->uri);
-        stations_append(store, NULL, e->title ? e->title : host, e->genre, e->uri, e->title == NULL);
-        g_free(host);
-    }
+    for (i = 0; pl && i < pl->entries->len; i++)
+        stations_append_entry(store, NULL, g_ptr_array_index(pl->entries, i));
 }
 
 GtkListStore *
 stations_load(void)
 {
     GtkListStore *store = gtk_list_store_new(ST_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
-                                             G_TYPE_STRING, G_TYPE_BOOLEAN);
+                                             G_TYPE_STRING, G_TYPE_BOOLEAN, GDK_TYPE_PIXBUF,
+                                             G_TYPE_STRING, G_TYPE_STRING);
     char         *path = prefs_path("radios.m3u");
-    Playlist     *pl;
+    /* sin instalar (./batradio desde el código), las de data/ */
+    char         *defs = g_file_test("data/radios.m3u", G_FILE_TEST_EXISTS) &&
+                         !g_file_test(PKGDATADIR "/radios.m3u", G_FILE_TEST_EXISTS)
+                         ? g_strdup("data/radios.m3u") : g_strdup(PKGDATADIR "/radios.m3u");
+    Playlist     *pl, *dl;
+    gboolean      own = g_file_test(path, G_FILE_TEST_EXISTS);
 
-    if (!g_file_test(path, G_FILE_TEST_EXISTS)) {
-        g_free(path);
-        /* sin instalar (./batradio desde el código) */
-        path = g_file_test("data/radios.m3u", G_FILE_TEST_EXISTS) &&
-               !g_file_test(PKGDATADIR "/radios.m3u", G_FILE_TEST_EXISTS)
-               ? g_strdup("data/radios.m3u") : g_strdup(PKGDATADIR "/radios.m3u");
-    }
-    pl = playlist_load_file(path, NULL);
+    pl = playlist_load_file(own ? path : defs, NULL);
     fill(store, pl);
     playlist_free(pl);
+    /* la lista propia, de una versión anterior: a las radios de ejemplo que
+     * tiene les faltan la página y el ícono; se completan */
+    if (own && (dl = playlist_load_file(defs, NULL))) {
+        guint       i;
+        GtkTreeIter it;
+        for (i = 0; i < dl->entries->len; i++) {
+            PlEntry *e = g_ptr_array_index(dl->entries, i);
+            char    *home = NULL, *logo = NULL;
+            if (!stations_find(store, e->uri, &it))
+                continue;
+            gtk_tree_model_get(GTK_TREE_MODEL(store), &it, ST_HOMEPAGE, &home, ST_LOGO_URL, &logo, -1);
+            if ((!home || !*home) && e->homepage)
+                gtk_list_store_set(store, &it, ST_HOMEPAGE, e->homepage, -1);
+            if ((!logo || !*logo) && e->logo)
+                gtk_list_store_set(store, &it, ST_LOGO_URL, e->logo, -1);
+            g_free(home);
+            g_free(logo);
+        }
+        playlist_free(dl);
+    }
+    g_free(defs);
     g_free(path);
     return store;
 }
@@ -85,17 +119,29 @@ stations_save(GtkListStore *store)
 
     valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(store), &it);
     while (valid) {
-        char *name, *genre, *uri, *n, *g;
+        char *name, *genre, *uri, *logo, *home, *n, *g;
         gtk_tree_model_get(GTK_TREE_MODEL(store), &it, ST_NAME, &name, ST_GENRE, &genre,
-                           ST_URI, &uri, -1);
+                           ST_URI, &uri, ST_LOGO_URL, &logo, ST_HOMEPAGE, &home, -1);
         n = clean(name, FALSE);
+        g_string_append(out, "#EXTINF:-1");
+        if (logo && *logo) {
+            g = clean(logo, TRUE);
+            g_string_append_printf(out, " tvg-logo=\"%s\"", g);
+            g_free(g);
+        }
+        if (home && *home) {
+            g = clean(home, TRUE);
+            g_string_append_printf(out, " homepage=\"%s\"", g);
+            g_free(g);
+        }
         g = clean(genre, TRUE);
         if (*g)
-            g_string_append_printf(out, "#EXTINF:-1 group-title=\"%s\",%s\n%s\n", g, n, uri);
-        else
-            g_string_append_printf(out, "#EXTINF:-1,%s\n%s\n", n, uri);
+            g_string_append_printf(out, " group-title=\"%s\"", g);
+        g_string_append_printf(out, ",%s\n%s\n", n, uri);
         g_free(n);
         g_free(g);
+        g_free(logo);
+        g_free(home);
         g_free(name);
         g_free(genre);
         g_free(uri);

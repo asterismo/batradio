@@ -1,65 +1,65 @@
 #EXTM3U
-#EXTINF:-1 group-title="Uruguay",Océano FM 93.9
+#EXTINF:-1 homepage="https://oceanofm.com/" group-title="Uruguay",Océano FM 93.9
 https://oceano-2.nty.uy/netradio/listen.mp3
 #EXTINF:-1 group-title="Uruguay",Radio Pipí Cucú
 https://comodin.uy/radio/8000/128.mp3
-#EXTINF:-1 group-title="Pública",Radio Uruguay 1050 AM
+#EXTINF:-1 homepage="https://radiouruguay.uy/" group-title="Pública",Radio Uruguay 1050 AM
 https://radios.iwstreaming.uy/8036/stream
-#EXTINF:-1 group-title="Pública",Radio Clásica 650 AM
+#EXTINF:-1 homepage="https://mediospublicos.uy/" group-title="Pública",Radio Clásica 650 AM
 https://radios.iwstreaming.uy/8032/stream
-#EXTINF:-1 group-title="Pública",Radio Cultura 1290 AM
+#EXTINF:-1 homepage="https://mediospublicos.uy/" group-title="Pública",Radio Cultura 1290 AM
 https://radios.iwstreaming.uy/8034/stream
-#EXTINF:-1 group-title="Pública",Babel 97.1 FM
+#EXTINF:-1 homepage="https://babel.uy/" group-title="Pública",Babel 97.1 FM
 https://radios.iwstreaming.uy/8030/stream
-#EXTINF:-1 group-title="Ecléctica",Radio Paradise
+#EXTINF:-1 homepage="https://radioparadise.com/" group-title="Ecléctica",Radio Paradise
 https://stream.radioparadise.com/mp3-128
-#EXTINF:-1 group-title="Ecléctica",FIP
+#EXTINF:-1 homepage="https://www.radiofrance.fr/fip" group-title="Ecléctica",FIP
 https://icecast.radiofrance.fr/fip-midfi.mp3?id=radiofrance
-#EXTINF:-1 group-title="Tranquila",Radio Paradise Mellow Mix
+#EXTINF:-1 homepage="https://radioparadise.com/" group-title="Tranquila",Radio Paradise Mellow Mix
 https://stream.radioparadise.com/mellow-128
-#EXTINF:-1 group-title="Rock",Radio Paradise Rock Mix
+#EXTINF:-1 homepage="https://radioparadise.com/" group-title="Rock",Radio Paradise Rock Mix
 https://stream.radioparadise.com/rock-128
-#EXTINF:-1 group-title="Rock",FIP Rock
+#EXTINF:-1 homepage="https://www.radiofrance.fr/fip" group-title="Rock",FIP Rock
 https://icecast.radiofrance.fr/fiprock-midfi.mp3?id=radiofrance
-#EXTINF:-1 group-title="Rock",SomaFM BAGeL Radio
+#EXTINF:-1 homepage="https://somafm.com/bagel/" group-title="Rock",SomaFM BAGeL Radio
 https://ice1.somafm.com/bagel-128-mp3
-#EXTINF:-1 group-title="Metal",SomaFM Metal Detector
+#EXTINF:-1 homepage="https://somafm.com/metal/" group-title="Metal",SomaFM Metal Detector
 https://ice1.somafm.com/metal-128-mp3
-#EXTINF:-1 group-title="Pop",Radio Swiss Pop
+#EXTINF:-1 homepage="https://www.radioswisspop.ch/" group-title="Pop",Radio Swiss Pop
 https://stream.srg-ssr.ch/m/rsp/mp3_128
-#EXTINF:-1 group-title="Pop",SomaFM Indie Pop Rocks!
+#EXTINF:-1 homepage="https://somafm.com/indiepop/" group-title="Pop",SomaFM Indie Pop Rocks!
 https://ice1.somafm.com/indiepop-128-mp3
-#EXTINF:-1 group-title="Años 70",SomaFM Left Coast 70s
+#EXTINF:-1 homepage="https://somafm.com/seventies/" group-title="Años 70",SomaFM Left Coast 70s
 https://ice1.somafm.com/seventies-128-mp3
-#EXTINF:-1 group-title="Jazz",Radio Swiss Jazz
+#EXTINF:-1 homepage="https://www.radioswissjazz.ch/" group-title="Jazz",Radio Swiss Jazz
 https://stream.srg-ssr.ch/m/rsj/mp3_128
-#EXTINF:-1 group-title="Jazz",FIP Jazz
+#EXTINF:-1 homepage="https://www.radiofrance.fr/fip" group-title="Jazz",FIP Jazz
 https://icecast.radiofrance.fr/fipjazz-midfi.mp3?id=radiofrance
-#EXTINF:-1 group-title="Jazz",SomaFM Sonic Universe
+#EXTINF:-1 homepage="https://somafm.com/sonicuniverse/" group-title="Jazz",SomaFM Sonic Universe
 https://ice1.somafm.com/sonicuniverse-128-mp3
-#EXTINF:-1 group-title="Soul y funk",FIP Groove
+#EXTINF:-1 homepage="https://www.radiofrance.fr/fip" group-title="Soul y funk",FIP Groove
 https://icecast.radiofrance.fr/fipgroove-midfi.mp3?id=radiofrance
-#EXTINF:-1 group-title="Soul y funk",SomaFM Seven Inch Soul
+#EXTINF:-1 homepage="https://somafm.com/7soul/" group-title="Soul y funk",SomaFM Seven Inch Soul
 https://ice1.somafm.com/7soul-128-mp3
-#EXTINF:-1 group-title="Clásica",Radio Swiss Classic
+#EXTINF:-1 homepage="https://www.radioswissclassic.ch/" group-title="Clásica",Radio Swiss Classic
 https://stream.srg-ssr.ch/m/rsc_de/mp3_128
-#EXTINF:-1 group-title="Clásica",France Musique
+#EXTINF:-1 homepage="https://www.radiofrance.fr/francemusique" group-title="Clásica",France Musique
 https://icecast.radiofrance.fr/francemusique-midfi.mp3?id=radiofrance
-#EXTINF:-1 group-title="Electrónica",FIP Electro
+#EXTINF:-1 homepage="https://www.radiofrance.fr/fip" group-title="Electrónica",FIP Electro
 https://icecast.radiofrance.fr/fipelectro-midfi.mp3?id=radiofrance
-#EXTINF:-1 group-title="Electrónica",SomaFM Groove Salad
+#EXTINF:-1 homepage="https://somafm.com/groovesalad/" group-title="Electrónica",SomaFM Groove Salad
 https://ice1.somafm.com/groovesalad-128-mp3
-#EXTINF:-1 group-title="Electrónica",SomaFM Beat Blender
+#EXTINF:-1 homepage="https://somafm.com/beatblender/" group-title="Electrónica",SomaFM Beat Blender
 https://ice1.somafm.com/beatblender-128-mp3
-#EXTINF:-1 group-title="Ambient",SomaFM Drone Zone
+#EXTINF:-1 homepage="https://somafm.com/dronezone/" group-title="Ambient",SomaFM Drone Zone
 https://ice1.somafm.com/dronezone-128-mp3
-#EXTINF:-1 group-title="Lounge",SomaFM Secret Agent
+#EXTINF:-1 homepage="https://somafm.com/secretagent/" group-title="Lounge",SomaFM Secret Agent
 https://ice1.somafm.com/secretagent-128-mp3
-#EXTINF:-1 group-title="Folk",SomaFM Folk Forward
+#EXTINF:-1 homepage="https://somafm.com/folkfwd/" group-title="Folk",SomaFM Folk Forward
 https://ice1.somafm.com/folkfwd-128-mp3
-#EXTINF:-1 group-title="Músicas del mundo",FIP Monde
+#EXTINF:-1 homepage="https://www.radiofrance.fr/fip" group-title="Músicas del mundo",FIP Monde
 https://icecast.radiofrance.fr/fipworld-midfi.mp3?id=radiofrance
-#EXTINF:-1 group-title="Músicas del mundo",SomaFM Suburbs of Goa
+#EXTINF:-1 homepage="https://somafm.com/suburbsofgoa/" group-title="Músicas del mundo",SomaFM Suburbs of Goa
 https://ice1.somafm.com/suburbsofgoa-128-mp3
-#EXTINF:-1 group-title="Reggae",FIP Reggae
+#EXTINF:-1 homepage="https://www.radiofrance.fr/fip" group-title="Reggae",FIP Reggae
 https://icecast.radiofrance.fr/fipreggae-midfi.mp3?id=radiofrance

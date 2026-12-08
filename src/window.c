@@ -1,12 +1,16 @@
-/* window.c - la ventana: lo que suena arriba, la lista de radios abajo
+/* window.c - la ventana, en dos disposiciones
  *
  * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  *
- * Como Goodvibes, pero en GTK2: arriba la radio que suena y el tema, en
- * el medio la lista de radios (doble clic o Enter para escuchar) y abajo
- * la barra de estado. El menú, la barra de herramientas normal o
- * compacta (Ctrl+Alt+H) y F1 son los de toda la familia.
+ * Horizontal (la de siempre de BatRadio): a la izquierda el equipo de
+ * audio (la radio que suena con su ícono, el tema, las barritas, grabar,
+ * el volumen y el ecualizador) y a la derecha la lista de radios.
+ * Vertical (como Goodvibes): arriba lo que suena, las barritas y, si se
+ * quiere, el ecualizador; abajo la lista. Se cambia en el menú Ver; las
+ * partes son las mismas y se mudan de una a otra. El menú, la barra de
+ * herramientas normal o compacta (Ctrl+Alt+H) y F1 son los de toda la
+ * familia.
  */
 #include <string.h>
 #include "batradio.h"
@@ -18,6 +22,10 @@ typedef struct {
     GtkWidget           *infobar, *info_label;
     GtkWidget           *state_label, *format_label, *volume_label;
     GtkWidget           *volume_scale;
+    GtkWidget           *body;                 /* lo de entre la barra y el estado */
+    GtkWidget           *header, *volbox, *spectrum, *eqpanel, *recbox, *listbox;
+    GtkWidget           *rec_label, *paned, *vbox;
+    guint                rec_timer;
     GtkActionGroup      *ag;
     GtkUIManager        *ui;
     GtkListStore        *store;
@@ -118,13 +126,31 @@ selected_iter(GtkTreeIter *it)
                                            NULL, it);
 }
 
+static void stop_recording(void);
+
+static void
+want_logo(GtkTreeIter *it, gboolean force)
+{
+    char *uri, *logo, *home;
+
+    gtk_tree_model_get(GTK_TREE_MODEL(W.store), it, ST_URI, &uri, ST_LOGO_URL, &logo,
+                       ST_HOMEPAGE, &home, -1);
+    logos_want(uri, logo, home, force);
+    g_free(uri);
+    g_free(logo);
+    g_free(home);
+}
+
 static void
 play_iter(GtkTreeIter *it)
 {
     char *uri;
 
     gtk_tree_model_get(GTK_TREE_MODEL(W.store), it, ST_URI, &uri, -1);
+    if (record_active() && g_strcmp0(uri, player_location(W.player)) != 0)
+        stop_recording();   /* lo que se grababa era de la otra radio */
     set_current(it);
+    want_logo(it, FALSE);
     select_iter(it);
     player_open(W.player, uri);
     player_play(W.player);
@@ -146,17 +172,31 @@ show_info(GtkMessageType type, const char *text)
     gtk_widget_show(W.infobar);
 }
 
+/* el ícono de arriba: el de la radio, si tiene, o el de BatRadio */
 static void
 set_logo(void)
 {
     GtkIconTheme *t = gtk_icon_theme_get_default();
     const char   *names[] = { BAT_APP, "audio-x-generic", NULL };
-    int           i;
+    int           i, px = prefs.layout == LAYOUT_HORIZONTAL ? 64 : 48;
+    GtkTreeIter   it;
 
+    if (current_iter(&it)) {
+        char      *uri;
+        GdkPixbuf *pb;
+        gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_URI, &uri, -1);
+        pb = logos_get(uri, px);
+        g_free(uri);
+        if (pb) {
+            gtk_image_set_from_pixbuf(GTK_IMAGE(W.logo), pb);
+            g_object_unref(pb);
+            return;
+        }
+    }
     for (i = 0; names[i]; i++)
         if (gtk_icon_theme_has_icon(t, names[i])) {
             gtk_image_set_from_icon_name(GTK_IMAGE(W.logo), names[i], GTK_ICON_SIZE_DIALOG);
-            gtk_image_set_pixel_size(GTK_IMAGE(W.logo), 48);
+            gtk_image_set_pixel_size(GTK_IMAGE(W.logo), px);
             return;
         }
     gtk_image_set_from_stock(GTK_IMAGE(W.logo), GTK_STOCK_NETWORK, GTK_ICON_SIZE_DIALOG);
@@ -208,6 +248,17 @@ update_all(void)
             if (!*genre && player_genre(p))
                 gtk_list_store_set(W.store, &it, ST_GENRE, player_genre(p), -1);
             stations_save(W.store);
+        }
+        /* la página que manda la radio (icy-url): de ahí sale el ícono */
+        if (player_homepage(p) && uri_is_remote(player_homepage(p))) {
+            char *home;
+            gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_HOMEPAGE, &home, -1);
+            if (!home || !*home) {
+                gtk_list_store_set(W.store, &it, ST_HOMEPAGE, player_homepage(p), -1);
+                stations_save(W.store);
+                want_logo(&it, FALSE);
+            }
+            g_free(home);
         }
     }
 
@@ -287,7 +338,13 @@ update_all(void)
     case PS_FAILED:    state = _("Failed"); break;
     default:           state = _("Stopped"); break;
     }
-    gtk_label_set_text(GTK_LABEL(W.state_label), state);
+    if (record_active()) {
+        char *s2 = g_strdup_printf(_("%s · recording"), state);
+        gtk_label_set_text(GTK_LABEL(W.state_label), s2);
+        g_free(s2);
+    } else {
+        gtk_label_set_text(GTK_LABEL(W.state_label), state);
+    }
     {
         GString *f = g_string_new(NULL);
         if (st == PS_PLAYING || st == PS_BUFFERING) {
@@ -327,8 +384,9 @@ update_all(void)
     }
 
     /* el título de la ventana */
+    set_logo();
     if (name) {
-        t = g_strdup_printf("%s — %s", name, BAT_NAME);
+        t = g_strdup_printf("%s%s — %s", record_active() ? "● " : "", name, BAT_NAME);
         gtk_window_set_title(GTK_WINDOW(W.win), t);
         g_free(t);
     } else {
@@ -349,7 +407,8 @@ on_player(Player *p, gpointer data)
 /* Agrega una dirección (si no estaba) y la elige. name NULL: el nombre
  * provisorio es el host, y se cambia por el que dé la radio. */
 static void
-add_station(const char *uri, const char *name, const char *genre, gboolean play)
+add_station_full(const char *uri, const char *name, const char *genre, const char *logo,
+                 const char *homepage, gboolean play)
 {
     GtkTreeIter it;
 
@@ -358,14 +417,22 @@ add_station(const char *uri, const char *name, const char *genre, gboolean play)
         if (!name || !*name)
             host = uri_host(uri);
         stations_append(W.store, &it, host ? host : name, genre, uri, host != NULL);
+        gtk_list_store_set(W.store, &it, ST_LOGO_URL, logo, ST_HOMEPAGE, homepage, -1);
         g_free(host);
         stations_save(W.store);
+        want_logo(&it, FALSE);
     }
     if (play) {
         play_iter(&it);
     } else {
         select_iter(&it);
     }
+}
+
+static void
+add_station(const char *uri, const char *name, const char *genre, gboolean play)
+{
+    add_station_full(uri, name, genre, NULL, NULL, play);
 }
 
 /* Una lista con varias radios distintas (no los servidores de repuesto
@@ -432,9 +499,8 @@ bat_open(const char *location, gboolean play)
         for (i = 0; i < pl->entries->len; i++) {
             PlEntry *e = g_ptr_array_index(pl->entries, i);
             if (!stations_find(W.store, e->uri, &it)) {
-                char *host = e->title ? NULL : uri_host(e->uri);
-                stations_append(W.store, &it, e->title ? e->title : host, e->genre, e->uri, host != NULL);
-                g_free(host);
+                stations_append_entry(W.store, &it, e);
+                want_logo(&it, FALSE);
                 added++;
             }
             if (!have_first) {
@@ -461,7 +527,8 @@ bat_open(const char *location, gboolean play)
         char    *base = g_path_get_basename(path), *dot = strrchr(base, '.');
         if (dot && dot != base)
             *dot = '\0';
-        add_station(e->uri, pl->title ? pl->title : e->title ? e->title : base, e->genre, play);
+        add_station_full(e->uri, pl->title ? pl->title : e->title ? e->title : base, e->genre,
+                         e->logo, e->homepage, play);
         g_free(base);
     } else {
         /* un archivo de sonido, un .m3u8 de HLS, o algo que GStreamer sabrá */
@@ -775,11 +842,315 @@ static void
 quit(void)
 {
     if (!(gdk_window_get_state(gtk_widget_get_window(W.win)) &
-          (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)))
-        gtk_window_get_size(GTK_WINDOW(W.win), &prefs.width, &prefs.height);
+          (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN))) {
+        if (prefs.layout == LAYOUT_HORIZONTAL)
+            gtk_window_get_size(GTK_WINDOW(W.win), &prefs.width, &prefs.height);
+        else
+            gtk_window_get_size(GTK_WINDOW(W.win), &prefs.vwidth, &prefs.vheight);
+    }
+    if (W.paned)
+        prefs.paned = gtk_paned_get_position(GTK_PANED(W.paned));
     prefs_save();
+    record_stop();
     player_stop(W.player);
     gtk_main_quit();
+}
+
+/* ---- grabar ------------------------------------------------------- */
+
+static char *
+human_size(gint64 b)
+{
+    if (b < 1024 * 1024)
+        return g_strdup_printf(_("%.0f kB"), b / 1024.0);
+    return g_strdup_printf(_("%.1f MB"), b / 1048576.0);
+}
+
+static gboolean
+rec_tick(gpointer data)
+{
+    int    secs;
+    gint64 bytes;
+    char  *path, *size, *t;
+
+    if (!record_active()) {
+        W.rec_timer = 0;
+        return FALSE;
+    }
+    record_status(&secs, &bytes, &path, NULL);
+    size = human_size(bytes);
+    t = g_strdup_printf("<span foreground='#c01818'>●</span> %02d:%02d:%02d · %s",
+                        secs / 3600, secs / 60 % 60, secs % 60, size);
+    gtk_label_set_markup(GTK_LABEL(W.rec_label), t);
+    if (path)
+        gtk_widget_set_tooltip_text(W.rec_label, path);
+    g_free(t);
+    g_free(size);
+    g_free(path);
+    return TRUE;
+}
+
+static void
+rec_show_stopped(const char *error)
+{
+    char *path, *t;
+
+    record_status(NULL, NULL, &path, NULL);
+    if (error) {
+        show_info(GTK_MESSAGE_WARNING, error);
+        gtk_label_set_text(GTK_LABEL(W.rec_label), _("Not recording"));
+    } else if (path) {
+        char *base = g_path_get_basename(path);
+        t = g_strdup_printf(_("Saved: %s"), base);
+        gtk_label_set_text(GTK_LABEL(W.rec_label), t);
+        gtk_widget_set_tooltip_text(W.rec_label, path);
+        g_free(t);
+        g_free(base);
+    } else {
+        gtk_label_set_text(GTK_LABEL(W.rec_label), _("Not recording"));
+    }
+    g_free(path);
+}
+
+static void
+set_record_toggle(gboolean on)
+{
+    W.syncing = TRUE;
+    gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(act("Record")), on);
+    W.syncing = FALSE;
+}
+
+/* terminó sola: se cortó del todo, disco lleno… */
+static void
+on_record_done(gpointer data)
+{
+    char *err;
+
+    record_status(NULL, NULL, NULL, &err);
+    set_record_toggle(FALSE);
+    rec_show_stopped(err);
+    g_free(err);
+    update_all();
+}
+
+static void
+stop_recording(void)
+{
+    record_stop();
+    set_record_toggle(FALSE);
+    rec_show_stopped(NULL);
+    update_all();
+}
+
+static void
+a_record(GtkToggleAction *a, gpointer data)
+{
+    GError     *err = NULL;
+    const char *uri;
+    char       *name;
+
+    if (W.syncing)
+        return;
+    if (!gtk_toggle_action_get_active(a)) {
+        stop_recording();
+        return;
+    }
+    uri = player_stream_uri(W.player);
+    if (!uri) {
+        set_record_toggle(FALSE);
+        show_info(GTK_MESSAGE_INFO, _("Put on a station first: what is playing gets recorded."));
+        return;
+    }
+    name = NULL;
+    {
+        GtkTreeIter it;
+        if (current_iter(&it))
+            gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_NAME, &name, -1);
+    }
+    if (!record_start(uri, name, player_codec(W.player), on_record_done, NULL, &err)) {
+        set_record_toggle(FALSE);
+        show_info(GTK_MESSAGE_WARNING, err->message);
+        g_error_free(err);
+    } else {
+        rec_tick(NULL);
+        if (!W.rec_timer)
+            W.rec_timer = g_timeout_add_seconds(1, rec_tick, NULL);
+    }
+    g_free(name);
+    update_all();
+}
+
+static void
+a_open_recordings(GtkAction *a, gpointer data)
+{
+    char *uri;
+
+    g_mkdir_with_parents(record_dir(), 0755);
+    uri = g_filename_to_uri(record_dir(), NULL, NULL);
+    open_link(uri);
+    g_free(uri);
+}
+
+/* ---- el ícono de una radio ------------------------------------------- */
+
+static void
+refresh_logo_rows(const char *uri)
+{
+    GtkTreeIter it;
+    gboolean    valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(W.store), &it);
+
+    while (valid) {
+        char *u;
+        gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_URI, &u, -1);
+        if (g_strcmp0(u, uri) == 0) {
+            GdkPixbuf *pb = logos_get(uri, 24);
+            gtk_list_store_set(W.store, &it, ST_LOGO, pb, -1);
+            if (pb)
+                g_object_unref(pb);
+        }
+        g_free(u);
+        valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(W.store), &it);
+    }
+    set_logo();
+}
+
+static void
+on_logo_ready(const char *uri, gpointer data)
+{
+    refresh_logo_rows(uri);
+}
+
+static void
+update_preview(GtkFileChooser *fc, gpointer data)
+{
+    GtkWidget *img = data;
+    char      *f = gtk_file_chooser_get_preview_filename(fc);
+    GdkPixbuf *pb = f ? gdk_pixbuf_new_from_file_at_size(f, 96, 96, NULL) : NULL;
+
+    gtk_image_set_from_pixbuf(GTK_IMAGE(img), pb);
+    gtk_file_chooser_set_preview_widget_active(fc, pb != NULL);
+    if (pb)
+        g_object_unref(pb);
+    g_free(f);
+}
+
+static void
+a_choose_icon(GtkAction *a, gpointer data)
+{
+    GtkTreeIter    it;
+    GtkWidget     *d, *preview;
+    GtkFileFilter *f;
+    char          *uri, *name, *title;
+
+    if (!selected_iter(&it) && !current_iter(&it))
+        return;
+    gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_URI, &uri, ST_NAME, &name, -1);
+    title = g_strdup_printf(_("Icon for «%s»"), name);
+    d = gtk_file_chooser_dialog_new(title, GTK_WINDOW(W.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
+    g_free(title);
+    f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, _("Images"));
+    gtk_file_filter_add_pixbuf_formats(f);
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    preview = gtk_image_new();
+    gtk_file_chooser_set_preview_widget(GTK_FILE_CHOOSER(d), preview);
+    g_signal_connect(d, "update-preview", G_CALLBACK(update_preview), preview);
+    if (prefs.last_dir)
+        gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), prefs.last_dir);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
+        char   *file = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
+        GError *err = NULL;
+        g_free(prefs.last_dir);
+        prefs.last_dir = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d));
+        if (logos_set_custom(uri, file, &err)) {
+            refresh_logo_rows(uri);
+        } else {
+            show_info(GTK_MESSAGE_WARNING, err ? err->message : file);
+            g_clear_error(&err);
+        }
+        g_free(file);
+    }
+    gtk_widget_destroy(d);
+    g_free(uri);
+    g_free(name);
+}
+
+static void
+a_remove_icon(GtkAction *a, gpointer data)
+{
+    GtkTreeIter it;
+    char       *uri;
+
+    if (!selected_iter(&it) && !current_iter(&it))
+        return;
+    gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_URI, &uri, -1);
+    logos_remove_custom(uri);
+    refresh_logo_rows(uri);
+    want_logo(&it, TRUE);    /* el de la radio, si tiene */
+    g_free(uri);
+}
+
+/* ---- las dos disposiciones ----------------------------------------- */
+
+static void apply_layout(void);
+static gboolean *show_eq_pref(void);
+
+static void
+a_layout(GtkRadioAction *a, GtkRadioAction *cur, gpointer data)
+{
+    BatLayout l = gtk_radio_action_get_current_value(cur);
+
+    if (W.syncing || l == prefs.layout)
+        return;
+    /* el tamaño de la que se deja, y el de la que viene */
+    if (!(gdk_window_get_state(gtk_widget_get_window(W.win)) & GDK_WINDOW_STATE_MAXIMIZED)) {
+        if (prefs.layout == LAYOUT_HORIZONTAL)
+            gtk_window_get_size(GTK_WINDOW(W.win), &prefs.width, &prefs.height);
+        else
+            gtk_window_get_size(GTK_WINDOW(W.win), &prefs.vwidth, &prefs.vheight);
+    }
+    if (W.paned)
+        prefs.paned = gtk_paned_get_position(GTK_PANED(W.paned));
+    prefs.layout = l;
+    apply_layout();
+    if (l == LAYOUT_HORIZONTAL)
+        gtk_window_resize(GTK_WINDOW(W.win), prefs.width, prefs.height);
+    else
+        gtk_window_resize(GTK_WINDOW(W.win), prefs.vwidth, prefs.vheight);
+}
+
+static void
+on_spectrum_data(const float *db, int n, gpointer data)
+{
+    spectrum_push(W.spectrum, db, n);
+}
+
+static void
+a_show_spectrum(GtkToggleAction *a, gpointer data)
+{
+    prefs.show_spectrum = gtk_toggle_action_get_active(a);
+    gtk_widget_set_visible(W.spectrum, prefs.show_spectrum);
+    /* apagado, GStreamer ni lo calcula */
+    player_set_spectrum(W.player, prefs.show_spectrum ? on_spectrum_data : NULL, NULL);
+}
+
+/* el ecualizador se recuerda aparte en cada disposición: en la vertical,
+ * de entrada no está (le quitaría lugar a la lista) */
+static gboolean *
+show_eq_pref(void)
+{
+    return prefs.layout == LAYOUT_HORIZONTAL ? &prefs.show_eq : &prefs.show_eq_v;
+}
+
+static void
+a_show_eq(GtkToggleAction *a, gpointer data)
+{
+    if (W.syncing)
+        return;
+    *show_eq_pref() = gtk_toggle_action_get_active(a);
+    gtk_widget_set_visible(W.eqpanel, *show_eq_pref());
 }
 
 static void a_quit(GtkAction *a, gpointer d) { quit(); }
@@ -835,6 +1206,11 @@ static const GtkActionEntry entries[] = {
     { "VolDown",   NULL, N_("_Softer"), "<control>Down", NULL, G_CALLBACK(a_vol_down) },
     { "CopyTitle", GTK_STOCK_COPY, N_("_Copy the Song Title"), "<control>C", N_("Copy what is playing, to look it up"), G_CALLBACK(a_copy_title) },
 
+    { "OpenRecordings", GTK_STOCK_DIRECTORY, N_("Open the Recordings _Folder"), NULL, N_("Where the recordings are saved"), G_CALLBACK(a_open_recordings) },
+    { "ChooseIcon", NULL, N_("Choose an _Icon…"), NULL, N_("An image of yours for this station"), G_CALLBACK(a_choose_icon) },
+    { "RemoveIcon", NULL, N_("Remove My Icon"), NULL, N_("Back to the station's own icon, if it has one"), G_CALLBACK(a_remove_icon) },
+    { "LayoutMenu", NULL, N_("_Layout"), NULL, NULL, NULL },
+
     { "Shortcuts", NULL,            N_("_Keyboard Shortcuts"), "F1", NULL, G_CALLBACK(a_shortcuts) },
     { "About",     GTK_STOCK_ABOUT, N_("_About"), NULL, NULL, G_CALLBACK(a_about) },
 };
@@ -842,6 +1218,14 @@ static const GtkActionEntry entries[] = {
 static const GtkToggleActionEntry toggles[] = {
     { "Mute", NULL, N_("_Mute"), "<control>M", N_("No sound (the radio keeps playing)"), G_CALLBACK(a_mute), FALSE },
     { "ToolbarCompact", NULL, N_("_Compact Toolbar"), TBSTYLE_ACCEL, N_("Only small icons in the toolbar, without the names"), NULL, FALSE },
+    { "Record", GTK_STOCK_MEDIA_RECORD, N_("_Record"), "<control>R", N_("Record what is playing to a file, as it arrives"), G_CALLBACK(a_record), FALSE },
+    { "ShowSpectrum", NULL, N_("_Spectrum"), "<control><alt>S", N_("The bars that move with the music"), G_CALLBACK(a_show_spectrum), TRUE },
+    { "ShowEq", NULL, N_("_Equalizer"), "<control>E", N_("The 10-band graphic equalizer"), G_CALLBACK(a_show_eq), TRUE },
+};
+
+static const GtkRadioActionEntry layouts[] = {
+    { "LayoutH", NULL, N_("_Horizontal (Controls and List Side by Side)"), "<control><alt>1", NULL, LAYOUT_HORIZONTAL },
+    { "LayoutV", NULL, N_("_Vertical (List Below)"), "<control><alt>2", NULL, LAYOUT_VERTICAL },
 };
 
 /* los que van solo en la barra compacta */
@@ -852,27 +1236,35 @@ static const char *ui_xml =
 " <menubar name='Menu'>"
 "  <menu action='RadioMenu'>"
 "   <menuitem action='AddUrl'/><menuitem action='Open'/>"
-"   <separator/><menuitem action='CopyUri'/><menuitem action='Remove'/>"
+"   <separator/><menuitem action='CopyUri'/><menuitem action='ChooseIcon'/><menuitem action='RemoveIcon'/>"
+"   <menuitem action='Remove'/>"
+"   <separator/><menuitem action='OpenRecordings'/>"
 "   <separator/><menuitem action='Quit'/>"
 "  </menu>"
 "  <menu action='PlayMenu'>"
 "   <menuitem action='PlayStop'/><menuitem action='Reconnect'/>"
 "   <separator/><menuitem action='Prev'/><menuitem action='Next'/>"
 "   <separator/><menuitem action='VolUp'/><menuitem action='VolDown'/><menuitem action='Mute'/>"
-"   <separator/><menuitem action='CopyTitle'/>"
+"   <separator/><menuitem action='Record'/><menuitem action='CopyTitle'/>"
 "  </menu>"
-"  <menu action='ViewMenu'><menuitem action='ToolbarCompact'/></menu>"
+"  <menu action='ViewMenu'>"
+"   <menu action='LayoutMenu'><menuitem action='LayoutH'/><menuitem action='LayoutV'/></menu>"
+"   <separator/><menuitem action='ShowSpectrum'/><menuitem action='ShowEq'/>"
+"   <separator/><menuitem action='ToolbarCompact'/>"
+"  </menu>"
 "  <menu action='HelpMenu'><menuitem action='Shortcuts'/><menuitem action='About'/></menu>"
 " </menubar>"
 " <toolbar name='Toolbar'>"
 "  <toolitem action='Prev'/><toolitem action='PlayStop'/><toolitem action='Next'/>"
+"  <separator/><toolitem action='Record'/>"
 "  <separator/><toolitem action='AddUrl'/><toolitem action='Open'/>"
 "  <separator name='SepC'/><toolitem action='Remove'/><toolitem action='CopyTitle'/>"
 "  <toolitem action='Reconnect'/>"
 "  <toolitem action='Mute'/>"
 " </toolbar>"
 " <popup name='ListMenu'>"
-"  <menuitem action='PlayStop'/><separator/><menuitem action='CopyUri'/><menuitem action='Remove'/>"
+"  <menuitem action='PlayStop'/><separator/><menuitem action='CopyUri'/>"
+"  <menuitem action='ChooseIcon'/><menuitem action='RemoveIcon'/><separator/><menuitem action='Remove'/>"
 " </popup>"
 "</ui>";
 
@@ -922,6 +1314,10 @@ list_new(void)
     g_object_set(r, "stock-size", GTK_ICON_SIZE_MENU, "width", 20, NULL);
     gtk_tree_view_column_pack_start(c, r, FALSE);
     gtk_tree_view_column_add_attribute(c, r, "stock-id", ST_ICON);
+    r = gtk_cell_renderer_pixbuf_new();       /* el ícono de la radio */
+    g_object_set(r, "width", 30, "height", 28, NULL);
+    gtk_tree_view_column_pack_start(c, r, FALSE);
+    gtk_tree_view_column_add_attribute(c, r, "pixbuf", ST_LOGO);
     r = gtk_cell_renderer_text_new();
     g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
     gtk_tree_view_column_pack_start(c, r, TRUE);
@@ -962,10 +1358,9 @@ header_new(void)
     GtkWidget *ebox = gtk_event_box_new(), *hbox, *vbox;
 
     hbox = gtk_hbox_new(FALSE, 12);
-    gtk_container_set_border_width(GTK_CONTAINER(hbox), 10);
+    gtk_container_set_border_width(GTK_CONTAINER(hbox), 8);
     W.logo = gtk_image_new();
     gtk_misc_set_alignment(GTK_MISC(W.logo), .5, 0);
-    set_logo();
     gtk_box_pack_start(GTK_BOX(hbox), W.logo, FALSE, FALSE, 0);
 
     vbox = gtk_vbox_new(FALSE, 3);
@@ -983,21 +1378,135 @@ header_new(void)
     gtk_box_pack_start(GTK_BOX(vbox), W.title_label, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vbox), W.detail_label, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hbox), vbox, TRUE, TRUE, 0);
+    gtk_container_add(GTK_CONTAINER(ebox), hbox);
+    g_signal_connect(ebox, "scroll-event", G_CALLBACK(on_header_scroll), NULL);
+    return ebox;
+}
 
-    /* el volumen, a la derecha (la rueda del mouse sobre todo este
-     * recuadro también lo cambia) */
+/* el volumen: el parlante y la barrita (la rueda del mouse también) */
+static GtkWidget *
+volbox_new(void)
+{
+    GtkWidget *hbox = gtk_hbox_new(FALSE, 4), *img, *vb;
+
+    img = gtk_image_new_from_icon_name("audio-volume-medium", GTK_ICON_SIZE_MENU);
     W.volume_scale = gtk_hscale_new_with_range(0, 100, 1);
     gtk_scale_set_draw_value(GTK_SCALE(W.volume_scale), FALSE);
     gtk_range_set_increments(GTK_RANGE(W.volume_scale), 5, 10);
     gtk_widget_set_can_focus(W.volume_scale, FALSE);
-    gtk_widget_set_size_request(W.volume_scale, 100, -1);
+    gtk_widget_set_size_request(W.volume_scale, 90, -1);
     gtk_widget_set_tooltip_text(W.volume_scale, _("Volume (+ and -, Ctrl+Up and Ctrl+Down)"));
-    vbox = gtk_vbox_new(FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(vbox), W.volume_scale, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hbox), vbox, FALSE, FALSE, 0);
-    gtk_container_add(GTK_CONTAINER(ebox), hbox);
-    g_signal_connect(ebox, "scroll-event", G_CALLBACK(on_header_scroll), NULL);
-    return ebox;
+    gtk_box_pack_start(GTK_BOX(hbox), img, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hbox), W.volume_scale, TRUE, TRUE, 0);
+    vb = gtk_vbox_new(FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), hbox, FALSE, FALSE, 0);
+    return vb;
+}
+
+/* grabar: el botón, el tiempo y lo que pesa, y la carpeta */
+static GtkWidget *
+recbox_new(void)
+{
+    GtkWidget *hbox = gtk_hbox_new(FALSE, 6), *rec, *folder;
+
+    rec = gtk_toggle_button_new();
+    gtk_activatable_set_use_action_appearance(GTK_ACTIVATABLE(rec), FALSE);
+    gtk_activatable_set_related_action(GTK_ACTIVATABLE(rec), act("Record"));
+    gtk_button_set_use_underline(GTK_BUTTON(rec), TRUE);
+    gtk_button_set_label(GTK_BUTTON(rec), _("_Record"));
+    gtk_button_set_image(GTK_BUTTON(rec), gtk_image_new_from_stock(GTK_STOCK_MEDIA_RECORD, GTK_ICON_SIZE_BUTTON));
+    gtk_widget_set_tooltip_text(rec, _("Record what is playing to a file, as it arrives (Ctrl+R)"));
+    folder = gtk_button_new();
+    gtk_activatable_set_use_action_appearance(GTK_ACTIVATABLE(folder), FALSE);
+    gtk_activatable_set_related_action(GTK_ACTIVATABLE(folder), act("OpenRecordings"));
+    gtk_button_set_image(GTK_BUTTON(folder), gtk_image_new_from_stock(GTK_STOCK_DIRECTORY, GTK_ICON_SIZE_BUTTON));
+    gtk_widget_set_tooltip_text(folder, _("Open the recordings folder"));
+    W.rec_label = gtk_label_new(_("Not recording"));
+    gtk_misc_set_alignment(GTK_MISC(W.rec_label), 0, .5);
+    gtk_label_set_ellipsize(GTK_LABEL(W.rec_label), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_label_set_width_chars(GTK_LABEL(W.rec_label), 18);   /* «● 00:12:34 · 12,3 MB» entero */
+    gtk_box_pack_start(GTK_BOX(hbox), rec, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hbox), W.rec_label, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(hbox), folder, FALSE, FALSE, 0);
+    return hbox;
+}
+
+static GtkWidget *
+take(GtkWidget *w)   /* sacarlo de donde esté, sin destruirlo */
+{
+    GtkWidget *parent = gtk_widget_get_parent(w);
+    if (parent)
+        gtk_container_remove(GTK_CONTAINER(parent), w);
+    return w;
+}
+
+static void
+on_paned_moved(GObject *o, GParamSpec *ps, gpointer data)
+{
+    prefs.paned = gtk_paned_get_position(GTK_PANED(o));
+}
+
+/* Arma la disposición elegida con las mismas partes */
+static void
+apply_layout(void)
+{
+    GtkWidget *old = W.body, *box;
+    GtkWidget *parts[] = { W.header, W.volbox, W.spectrum, W.recbox, W.eqpanel, W.listbox, W.infobar };
+    int        i;
+
+    for (i = 0; i < (int)G_N_ELEMENTS(parts); i++) {
+        g_object_ref(parts[i]);
+        take(parts[i]);
+    }
+    W.paned = NULL;
+    if (prefs.layout == LAYOUT_HORIZONTAL) {
+        GtkWidget *left = gtk_vbox_new(FALSE, 6), *right = gtk_vbox_new(FALSE, 0), *row;
+        gtk_container_set_border_width(GTK_CONTAINER(left), 6);
+        gtk_box_pack_start(GTK_BOX(left), W.header, FALSE, FALSE, 0);
+        gtk_widget_set_size_request(W.spectrum, 300, 120);
+        gtk_box_pack_start(GTK_BOX(left), W.spectrum, FALSE, FALSE, 0);
+        row = gtk_hbox_new(FALSE, 10);
+        gtk_box_pack_start(GTK_BOX(row), W.recbox, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(row), W.volbox, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(left), row, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(left), W.eqpanel, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(right), W.infobar, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(right), W.listbox, TRUE, TRUE, 0);
+        box = W.paned = gtk_hpaned_new();
+        gtk_paned_pack1(GTK_PANED(box), left, FALSE, FALSE);
+        gtk_paned_pack2(GTK_PANED(box), right, TRUE, FALSE);
+        gtk_paned_set_position(GTK_PANED(box), prefs.paned);
+        g_signal_connect(box, "notify::position", G_CALLBACK(on_paned_moved), NULL);
+    } else {
+        GtkWidget *top = gtk_hbox_new(FALSE, 6), *inner = gtk_vbox_new(FALSE, 4);
+        box = gtk_vbox_new(FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(top), W.header, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(top), W.volbox, FALSE, FALSE, 8);
+        gtk_box_pack_start(GTK_BOX(box), top, FALSE, FALSE, 0);
+        gtk_container_set_border_width(GTK_CONTAINER(inner), 4);
+        gtk_widget_set_size_request(W.spectrum, 200, 64);
+        gtk_box_pack_start(GTK_BOX(inner), W.spectrum, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(inner), W.recbox, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(inner), W.eqpanel, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(box), inner, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(box), W.infobar, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(box), W.listbox, TRUE, TRUE, 0);
+    }
+    W.body = box;
+    gtk_box_pack_start(GTK_BOX(W.vbox), box, TRUE, TRUE, 0);
+    gtk_box_reorder_child(GTK_BOX(W.vbox), box, 2);   /* después del menú y la barra */
+    if (old)
+        gtk_widget_destroy(old);
+    for (i = 0; i < (int)G_N_ELEMENTS(parts); i++)
+        g_object_unref(parts[i]);
+    gtk_widget_show_all(box);
+    gtk_widget_set_visible(W.spectrum, prefs.show_spectrum);
+    gtk_widget_set_visible(W.eqpanel, *show_eq_pref());
+    gtk_widget_hide(W.infobar);
+    W.syncing = TRUE;
+    gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(act("ShowEq")), *show_eq_pref());
+    W.syncing = FALSE;
+    set_logo();
 }
 
 /* ---- la ventana ------------------------------------------------------ */
@@ -1092,10 +1601,14 @@ bat_window_new(void)
     int          i;
 
     W.player = player_new(on_player, NULL);
+    logos_init(on_logo_ready, NULL);
     W.store = stations_load();
 
     W.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_default_size(GTK_WINDOW(W.win), prefs.width, prefs.height);
+    if (prefs.layout == LAYOUT_HORIZONTAL)
+        gtk_window_set_default_size(GTK_WINDOW(W.win), prefs.width, prefs.height);
+    else
+        gtk_window_set_default_size(GTK_WINDOW(W.win), prefs.vwidth, prefs.vheight);
     gtk_window_set_icon_name(GTK_WINDOW(W.win), BAT_APP);
     gtk_window_set_role(GTK_WINDOW(W.win), "radio");
     gtk_window_set_title(GTK_WINDOW(W.win), BAT_NAME);
@@ -1104,6 +1617,8 @@ bat_window_new(void)
     gtk_action_group_set_translation_domain(W.ag, GETTEXT_PACKAGE);
     gtk_action_group_add_actions(W.ag, entries, G_N_ELEMENTS(entries), NULL);
     gtk_action_group_add_toggle_actions(W.ag, toggles, G_N_ELEMENTS(toggles), NULL);
+    gtk_action_group_add_radio_actions(W.ag, layouts, G_N_ELEMENTS(layouts), prefs.layout,
+                                       G_CALLBACK(a_layout), NULL);
     /* en la barra normal el nombre va abajo del ícono: corto */
     g_object_set(act("Prev"), "short-label", _("Previous"), NULL);
     g_object_set(act("Next"), "short-label", _("Next"), NULL);
@@ -1112,6 +1627,7 @@ bat_window_new(void)
     g_object_set(act("Remove"), "short-label", _("Remove"), NULL);
     g_object_set(act("CopyTitle"), "short-label", _("Copy Title"), NULL);
     g_object_set(act("Mute"), "short-label", _("Mute"), "icon-name", "audio-volume-high", NULL);
+    g_object_set(act("Record"), "short-label", _("Record"), NULL);
 
     W.ui = gtk_ui_manager_new();
     gtk_ui_manager_insert_action_group(W.ui, W.ag, 0);
@@ -1160,14 +1676,20 @@ bat_window_new(void)
     gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_IN);
     gtk_container_add(GTK_CONTAINER(frame), status);
 
-    vbox = gtk_vbox_new(FALSE, 0);
+    /* las partes, que cada disposición acomoda a su manera */
+    W.header = header_new();
+    W.volbox = volbox_new();
+    W.spectrum = spectrum_new();
+    W.recbox = recbox_new();
+    W.eqpanel = eq_panel_new(W.player);
+    W.listbox = list_new();
+
+    vbox = W.vbox = gtk_vbox_new(FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vbox), W.menubar, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vbox), W.toolbar, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(vbox), header_new(), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(vbox), W.infobar, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(vbox), list_new(), TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(vbox), frame, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(vbox), frame, FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(W.win), vbox);
+    apply_layout();
 
     gtk_drag_dest_set(W.win, GTK_DEST_DEFAULT_ALL, drop, G_N_ELEMENTS(drop),
                       GDK_ACTION_COPY | GDK_ACTION_LINK);
@@ -1184,12 +1706,24 @@ bat_window_new(void)
 
     gtk_widget_show_all(vbox);
     gtk_widget_hide(W.infobar);
+    /* Ver: las barritas y el ecualizador, como quedaron */
+    gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(act("ShowSpectrum")), prefs.show_spectrum);
+    a_show_spectrum(GTK_TOGGLE_ACTION(act("ShowSpectrum")), NULL);
+    gtk_widget_set_visible(W.eqpanel, *show_eq_pref());
 
     /* la última radio, elegida y lista para sonar (con Espacio) */
     if (stations_find(W.store, prefs.last_uri, &it)) {
         set_current(&it);
         select_iter(&it);
         player_open(W.player, prefs.last_uri);
+    }
+    /* los íconos que falten, de a uno, de fondo */
+    {
+        gboolean valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(W.store), &it);
+        while (valid) {
+            want_logo(&it, FALSE);
+            valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(W.store), &it);
+        }
     }
     update_all();
     gtk_widget_show(W.win);

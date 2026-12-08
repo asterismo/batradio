@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: batradio 0.1.0\n"
+"Project-Id-Version: batradio 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/batradio/issues\n"
-"POT-Creation-Date: 2026-12-08 15:16-0300\n"
+"POT-Creation-Date: 2026-12-08 16:05-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,384 +26,493 @@ msgid ""
 "Adds each station to the list and plays the last one.\n"
 msgstr ""
 
-#: src/tbstyle.c:240 src/window.c:844
+#: src/tbstyle.c:240 src/window.c:1220
 msgid "_Compact Toolbar"
 msgstr ""
 
-#: src/tbstyle.c:244 src/window.c:844
+#: src/tbstyle.c:244 src/window.c:1220
 msgid "Only small icons in the toolbar, without the names"
 msgstr ""
 
-#: src/window.c:171
+#: src/window.c:211
 msgid "Muted"
 msgstr ""
 
-#: src/window.c:173
+#: src/window.c:213
 #, c-format
 msgid "Volume %d %%"
 msgstr ""
 
-#: src/window.c:228
+#: src/window.c:279
 msgid "The station does not say what is playing."
 msgstr ""
 
-#: src/window.c:233
+#: src/window.c:284
 msgid "Connecting…"
 msgstr ""
 
-#: src/window.c:236
+#: src/window.c:287
 #, c-format
 msgid "Loading… %d %%"
 msgstr ""
 
-#: src/window.c:241
+#: src/window.c:292
 #, c-format
 msgid "It was cut off. Connecting again in %d s (attempt %d)…"
 msgstr ""
 
-#: src/window.c:247 src/window.c:319
+#: src/window.c:298 src/window.c:376
 msgid "This station could not be played."
 msgstr ""
 
-#: src/window.c:250
+#: src/window.c:301
 msgid "Stopped. Press Space to listen."
 msgstr ""
 
-#: src/window.c:251
+#: src/window.c:302
 msgid "Choose a station: double click or Enter."
 msgstr ""
 
-#: src/window.c:282
+#: src/window.c:333
 msgid "Playing"
 msgstr ""
 
-#: src/window.c:284
+#: src/window.c:335
 msgid "Connecting"
 msgstr ""
 
-#: src/window.c:285
+#: src/window.c:336
 msgid "Loading"
 msgstr ""
 
-#: src/window.c:286
+#: src/window.c:337
 msgid "Reconnecting"
 msgstr ""
 
-#: src/window.c:287
+#: src/window.c:338
 msgid "Failed"
 msgstr ""
 
-#: src/window.c:288
+#: src/window.c:339
 msgid "Stopped"
 msgstr ""
 
-#: src/window.c:308
+#: src/window.c:342
+#, c-format
+msgid "%s · recording"
+msgstr ""
+
+#: src/window.c:365
 msgid "_Stop"
 msgstr ""
 
-#: src/window.c:308 src/window.c:830
+#: src/window.c:365 src/window.c:1201
 msgid "_Play"
 msgstr ""
 
-#: src/window.c:309
+#: src/window.c:366
 msgid "Stop"
 msgstr ""
 
-#: src/window.c:309
+#: src/window.c:366
 msgid "Play"
 msgstr ""
 
-#: src/window.c:310
+#: src/window.c:367
 msgid "Stop the radio (Space)"
 msgstr ""
 
-#: src/window.c:310
+#: src/window.c:367
 msgid "Listen to the chosen station (Space)"
 msgstr ""
 
-#: src/window.c:320
+#: src/window.c:377
 msgid "F5 tries again."
 msgstr ""
 
-#: src/window.c:454
+#: src/window.c:520
 #, c-format
 msgid "%u station added to the list."
 msgid_plural "%u stations added to the list."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/window.c:607
+#: src/window.c:674
 #, c-format
 msgid "Remove «%s» from the list?"
 msgstr ""
 
-#: src/window.c:644
+#: src/window.c:711
 msgid "Add a Station"
 msgstr ""
 
-#: src/window.c:647
+#: src/window.c:714
 msgid "_Add and Listen"
 msgstr ""
 
-#: src/window.c:665
+#: src/window.c:732
 msgid "If you leave it empty, the station's own name is used"
 msgstr ""
 
-#: src/window.c:690
+#: src/window.c:757
 msgid "_Address:"
 msgstr ""
 
-#: src/window.c:691
+#: src/window.c:758
 msgid "_Name:"
 msgstr ""
 
-#: src/window.c:692
+#: src/window.c:759
 msgid "_Style:"
 msgstr ""
 
-#: src/window.c:694
+#: src/window.c:761
 msgid ""
 "The stream address (http://…) or a .pls, .m3u or .xspf from the station's "
 "page."
 msgstr ""
 
-#: src/window.c:742
+#: src/window.c:809
 msgid "Open a List of Stations"
 msgstr ""
 
-#: src/window.c:750
+#: src/window.c:817
 msgid "Station lists (.m3u, .pls, .xspf)"
 msgstr ""
 
-#: src/window.c:757
+#: src/window.c:824
 msgid "All files"
 msgstr ""
 
-#: src/window.c:799
+#: src/window.c:865
+#, c-format
+msgid "%.0f kB"
+msgstr ""
+
+#: src/window.c:866
+#, c-format
+msgid "%.1f MB"
+msgstr ""
+
+#: src/window.c:901 src/window.c:910 src/window.c:1424
+msgid "Not recording"
+msgstr ""
+
+#: src/window.c:904
+#, c-format
+msgid "Saved: %s"
+msgstr ""
+
+#: src/window.c:961
+msgid "Put on a station first: what is playing gets recorded."
+msgstr ""
+
+#: src/window.c:1048
+#, c-format
+msgid "Icon for «%s»"
+msgstr ""
+
+#: src/window.c:1054
+msgid "Images"
+msgstr ""
+
+#: src/window.c:1170
 msgid "License: GNU GPL version 3 or later"
 msgstr ""
 
-#: src/window.c:807
+#: src/window.c:1178
 msgid ""
 "The bat lives by listening.\n"
 "A lightweight internet radio player in GTK2."
 msgstr ""
 
-#: src/window.c:819
+#: src/window.c:1190
 msgid "_Radio"
 msgstr ""
 
-#: src/window.c:820
+#: src/window.c:1191
 msgid "_Playback"
 msgstr ""
 
-#: src/window.c:821
+#: src/window.c:1192
 msgid "_View"
 msgstr ""
 
-#: src/window.c:822
+#: src/window.c:1193
 msgid "_Help"
 msgstr ""
 
-#: src/window.c:824
+#: src/window.c:1195
 msgid "_Add a Station…"
 msgstr ""
 
-#: src/window.c:824
+#: src/window.c:1195
 msgid "Add a station by its address and listen to it"
 msgstr ""
 
-#: src/window.c:825
+#: src/window.c:1196
 msgid "_Open…"
 msgstr ""
 
-#: src/window.c:825
+#: src/window.c:1196
 msgid "Add the stations of a .m3u, .pls or .xspf file"
 msgstr ""
 
-#: src/window.c:826
+#: src/window.c:1197
 msgid "Copy the A_ddress"
 msgstr ""
 
-#: src/window.c:826
+#: src/window.c:1197
 msgid "Copy the address of the chosen station"
 msgstr ""
 
-#: src/window.c:827
+#: src/window.c:1198
 msgid "_Remove from the List"
 msgstr ""
 
-#: src/window.c:827
+#: src/window.c:1198
 msgid "Remove the chosen station from the list"
 msgstr ""
 
-#: src/window.c:828
+#: src/window.c:1199
 msgid "_Quit"
 msgstr ""
 
-#: src/window.c:831
+#: src/window.c:1202
 msgid "_Reconnect"
 msgstr ""
 
-#: src/window.c:831
+#: src/window.c:1202
 msgid "Connect to the station again"
 msgstr ""
 
-#: src/window.c:832
+#: src/window.c:1203
 msgid "Pre_vious Station"
 msgstr ""
 
-#: src/window.c:832
+#: src/window.c:1203
 msgid "Listen to the previous station of the list"
 msgstr ""
 
-#: src/window.c:833
+#: src/window.c:1204
 msgid "Ne_xt Station"
 msgstr ""
 
-#: src/window.c:833
+#: src/window.c:1204
 msgid "Listen to the next station of the list"
 msgstr ""
 
-#: src/window.c:834
+#: src/window.c:1205
 msgid "_Louder"
 msgstr ""
 
-#: src/window.c:835
+#: src/window.c:1206
 msgid "_Softer"
 msgstr ""
 
-#: src/window.c:836
+#: src/window.c:1207
 msgid "_Copy the Song Title"
 msgstr ""
 
-#: src/window.c:836
+#: src/window.c:1207
 msgid "Copy what is playing, to look it up"
 msgstr ""
 
-#: src/window.c:838
+#: src/window.c:1209
+msgid "Open the Recordings _Folder"
+msgstr ""
+
+#: src/window.c:1209
+msgid "Where the recordings are saved"
+msgstr ""
+
+#: src/window.c:1210
+msgid "Choose an _Icon…"
+msgstr ""
+
+#: src/window.c:1210
+msgid "An image of yours for this station"
+msgstr ""
+
+#: src/window.c:1211
+msgid "Remove My Icon"
+msgstr ""
+
+#: src/window.c:1211
+msgid "Back to the station's own icon, if it has one"
+msgstr ""
+
+#: src/window.c:1212
+msgid "_Layout"
+msgstr ""
+
+#: src/window.c:1214
 msgid "_Keyboard Shortcuts"
 msgstr ""
 
-#: src/window.c:839
+#: src/window.c:1215
 msgid "_About"
 msgstr ""
 
-#: src/window.c:843
+#: src/window.c:1219
 msgid "_Mute"
 msgstr ""
 
-#: src/window.c:843
+#: src/window.c:1219
 msgid "No sound (the radio keeps playing)"
 msgstr ""
 
-#: src/window.c:920
+#: src/window.c:1221 src/window.c:1416
+msgid "_Record"
+msgstr ""
+
+#: src/window.c:1221
+msgid "Record what is playing to a file, as it arrives"
+msgstr ""
+
+#: src/window.c:1222
+msgid "_Spectrum"
+msgstr ""
+
+#: src/window.c:1222
+msgid "The bars that move with the music"
+msgstr ""
+
+#: src/window.c:1223 src/equalizer.c:148
+msgid "_Equalizer"
+msgstr ""
+
+#: src/window.c:1223
+msgid "The 10-band graphic equalizer"
+msgstr ""
+
+#: src/window.c:1227
+msgid "_Horizontal (Controls and List Side by Side)"
+msgstr ""
+
+#: src/window.c:1228
+msgid "_Vertical (List Below)"
+msgstr ""
+
+#: src/window.c:1312
 msgid "Station"
 msgstr ""
 
-#: src/window.c:934
+#: src/window.c:1330
 msgid "Style"
 msgstr ""
 
-#: src/window.c:994
+#: src/window.c:1398
 msgid "Volume (+ and -, Ctrl+Up and Ctrl+Down)"
 msgstr ""
 
-#: src/window.c:1108
+#: src/window.c:1418
+msgid "Record what is playing to a file, as it arrives (Ctrl+R)"
+msgstr ""
+
+#: src/window.c:1423
+msgid "Open the recordings folder"
+msgstr ""
+
+#: src/window.c:1623
 msgid "Previous"
 msgstr ""
 
-#: src/window.c:1109
+#: src/window.c:1624
 msgid "Next"
 msgstr ""
 
-#: src/window.c:1110
+#: src/window.c:1625
 msgid "Add"
 msgstr ""
 
-#: src/window.c:1111
+#: src/window.c:1626
 msgid "Open"
 msgstr ""
 
-#: src/window.c:1112
+#: src/window.c:1627
 msgid "Remove"
 msgstr ""
 
-#: src/window.c:1113
+#: src/window.c:1628
 msgid "Copy Title"
 msgstr ""
 
-#: src/window.c:1114
+#: src/window.c:1629
 msgid "Mute"
 msgstr ""
 
-#: src/window.c:1154
+#: src/window.c:1630
+msgid "Record"
+msgstr ""
+
+#: src/window.c:1670
 msgid "Format and quality of the sound"
 msgstr ""
 
-#: src/player.c:219
+#: src/player.c:224
 msgid "gst-plugins-libav (Slackware) or gstreamer1.0-libav (Debian, Ubuntu)"
 msgstr ""
 
-#: src/player.c:221
+#: src/player.c:226
 msgid ""
 "gst-plugins-good (Slackware) or gstreamer1.0-plugins-good (Debian, Ubuntu)"
 msgstr ""
 
-#: src/player.c:223
+#: src/player.c:228
 msgid ""
 "gst-plugins-bad-free (Slackware) or gstreamer1.0-plugins-bad (Debian, Ubuntu)"
 msgstr ""
 
-#: src/player.c:225
+#: src/player.c:230
 msgid ""
 "gst-plugins-good and glib-networking (Slackware) or gstreamer1.0-plugins-"
 "good and glib-networking (Debian, Ubuntu)"
 msgstr ""
 
-#: src/player.c:228
+#: src/player.c:233
 msgid ""
 "gst-plugins-base (Slackware) or gstreamer1.0-plugins-base (Debian, Ubuntu)"
 msgstr ""
 
-#: src/player.c:230
+#: src/player.c:235
 msgid ""
 "gst-plugins-good, gst-plugins-bad-free and gst-plugins-libav (Slackware), or "
 "gstreamer1.0-plugins-good, -bad and -libav (Debian, Ubuntu)"
 msgstr ""
 
 #. TRANSLATORS: %s: lo que falta («AAC decoder»); %s: los paquetes
-#: src/player.c:233
+#: src/player.c:238
 #, c-format
 msgid "GStreamer is missing: %s. It comes in %s."
 msgstr ""
 
-#: src/player.c:277
+#: src/player.c:325
 msgid "The station stopped sending."
 msgstr ""
 
-#: src/player.c:354
+#: src/player.c:406
 msgid "GStreamer could not start (is there a sound card?)."
 msgstr ""
 
-#: src/player.c:415
+#: src/player.c:467
 #, c-format
 msgid "Could not get the station list: %s"
 msgstr ""
 
-#: src/player.c:438 src/player.c:496
+#: src/player.c:490 src/player.c:548
 msgid "The station list has no addresses."
 msgstr ""
 
-#: src/player.c:582
+#: src/player.c:634
 msgid "No sound arrived for 20 seconds."
 msgstr ""
 
-#: src/player.c:588
+#: src/player.c:640
 msgid "The station does not answer."
 msgstr ""
 
-#: src/player.c:592
+#: src/player.c:644
 msgid "The station sends too slowly."
 msgstr ""
 
@@ -451,6 +560,105 @@ msgstr ""
 msgid "Drag its address or a .m3u / .pls file to the window"
 msgstr ""
 
-#: src/shortcuts.c:138
+#: src/shortcuts.c:105
+msgid "Choose an icon for a station"
+msgstr ""
+
+#: src/shortcuts.c:105
+msgid "Right click on it"
+msgstr ""
+
+#: src/shortcuts.c:106
+msgid "Back an equalizer band to 0"
+msgstr ""
+
+#: src/shortcuts.c:106
+msgid "Double click on it"
+msgstr ""
+
+#: src/shortcuts.c:140
 msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/spectrum.c:200
+msgid "Spectrum of what is playing (View → Spectrum turns it off)"
+msgstr ""
+
+#: src/equalizer.c:19
+msgid "Flat"
+msgstr ""
+
+#: src/equalizer.c:20
+msgid "Rock"
+msgstr ""
+
+#: src/equalizer.c:21
+msgid "Pop"
+msgstr ""
+
+#: src/equalizer.c:22
+msgid "Jazz"
+msgstr ""
+
+#: src/equalizer.c:23
+msgid "Classical"
+msgstr ""
+
+#: src/equalizer.c:24
+msgid "Electronic"
+msgstr ""
+
+#: src/equalizer.c:25
+msgid "Voice"
+msgstr ""
+
+#: src/equalizer.c:26
+msgid "More Bass"
+msgstr ""
+
+#: src/equalizer.c:27
+msgid "More Treble"
+msgstr ""
+
+#: src/equalizer.c:28
+msgid "Loudness"
+msgstr ""
+
+#: src/equalizer.c:154
+msgid "Custom"
+msgstr ""
+
+#: src/equalizer.c:155
+msgid "Ready-made settings; moving a band makes it Custom"
+msgstr ""
+
+#: src/equalizer.c:190
+#, c-format
+msgid "%s Hz (double click: back to 0)"
+msgstr ""
+
+#: src/equalizer.c:210
+msgid "GStreamer has no equalizer-10bands (gst-plugins-good)"
+msgstr ""
+
+#: src/record.c:99 src/record.c:209
+msgid "This station sends a list (HLS), which cannot be recorded yet."
+msgstr ""
+
+#: src/record.c:109
+#, c-format
+msgid "Could not create %s"
+msgstr ""
+
+#: src/record.c:115
+msgid "The disk is full, or the file cannot be written."
+msgstr ""
+
+#: src/record.c:176
+#, c-format
+msgid "Recording stopped: %s"
+msgstr ""
+
+#: src/record.c:204
+msgid "Only internet stations can be recorded."
 msgstr ""

@@ -5,7 +5,11 @@
  */
 #include "batradio.h"
 
-BatPrefs prefs = { 460, 580, 0.7, FALSE, NULL, NULL };
+BatPrefs prefs = {
+    .width = 860, .height = 560, .vwidth = 560, .vheight = 640,
+    .layout = LAYOUT_HORIZONTAL, .paned = 400, .show_eq = TRUE, .show_spectrum = TRUE,
+    .eq_on = TRUE, .volume = 0.7,
+};
 
 char *
 prefs_path(const char *name)
@@ -24,14 +28,50 @@ prefs_load(void)
         int     n;
         double  d;
 
+        /* ancho y alto son los de la horizontal; en la 0.1.0 eran los de la
+         * única ventana (vertical) */
         n = g_key_file_get_integer(kf, "ventana", "ancho", &e);
         if (!e && n > 200)
-            prefs.width = n;
+            *(g_key_file_has_key(kf, "ventana", "disposicion", NULL) ? &prefs.width : &prefs.vwidth) = n;
         g_clear_error(&e);
         n = g_key_file_get_integer(kf, "ventana", "alto", &e);
         if (!e && n > 200)
-            prefs.height = n;
+            *(g_key_file_has_key(kf, "ventana", "disposicion", NULL) ? &prefs.height : &prefs.vheight) = n;
         g_clear_error(&e);
+        n = g_key_file_get_integer(kf, "ventana", "ancho_vertical", &e);
+        if (!e && n > 200)
+            prefs.vwidth = n;
+        g_clear_error(&e);
+        n = g_key_file_get_integer(kf, "ventana", "alto_vertical", &e);
+        if (!e && n > 200)
+            prefs.vheight = n;
+        g_clear_error(&e);
+        n = g_key_file_get_integer(kf, "ventana", "panel", &e);
+        if (!e && n > 150)
+            prefs.paned = n;
+        g_clear_error(&e);
+        {
+            char *l = g_key_file_get_string(kf, "ventana", "disposicion", NULL);
+            if (l)
+                prefs.layout = g_str_equal(l, "vertical") ? LAYOUT_VERTICAL : LAYOUT_HORIZONTAL;
+            g_free(l);
+        }
+        if (g_key_file_has_key(kf, "ventana", "ecualizador", NULL))
+            prefs.show_eq = g_key_file_get_boolean(kf, "ventana", "ecualizador", NULL);
+        if (g_key_file_has_key(kf, "ventana", "ecualizador_vertical", NULL))
+            prefs.show_eq_v = g_key_file_get_boolean(kf, "ventana", "ecualizador_vertical", NULL);
+        if (g_key_file_has_key(kf, "ventana", "espectro", NULL))
+            prefs.show_spectrum = g_key_file_get_boolean(kf, "ventana", "espectro", NULL);
+        if (g_key_file_has_key(kf, "ecualizador", "prendido", NULL))
+            prefs.eq_on = g_key_file_get_boolean(kf, "ecualizador", "prendido", NULL);
+        {
+            gsize   len = 0;
+            double *v = g_key_file_get_double_list(kf, "ecualizador", "bandas", &len, NULL);
+            gsize   i;
+            for (i = 0; v && i < len && i < EQ_BANDS; i++)
+                prefs.eq[i] = CLAMP(v[i], -12, 12);
+            g_free(v);
+        }
         d = g_key_file_get_double(kf, "sonido", "volumen", &e);
         if (!e)
             prefs.volume = CLAMP(d, 0, 1);
@@ -52,6 +92,16 @@ prefs_save(void)
 
     g_key_file_set_integer(kf, "ventana", "ancho", prefs.width);
     g_key_file_set_integer(kf, "ventana", "alto", prefs.height);
+    g_key_file_set_integer(kf, "ventana", "ancho_vertical", prefs.vwidth);
+    g_key_file_set_integer(kf, "ventana", "alto_vertical", prefs.vheight);
+    g_key_file_set_integer(kf, "ventana", "panel", prefs.paned);
+    g_key_file_set_string(kf, "ventana", "disposicion",
+                          prefs.layout == LAYOUT_VERTICAL ? "vertical" : "horizontal");
+    g_key_file_set_boolean(kf, "ventana", "ecualizador", prefs.show_eq);
+    g_key_file_set_boolean(kf, "ventana", "ecualizador_vertical", prefs.show_eq_v);
+    g_key_file_set_boolean(kf, "ventana", "espectro", prefs.show_spectrum);
+    g_key_file_set_boolean(kf, "ecualizador", "prendido", prefs.eq_on);
+    g_key_file_set_double_list(kf, "ecualizador", "bandas", prefs.eq, EQ_BANDS);
     g_key_file_set_double(kf, "sonido", "volumen", prefs.volume);
     g_key_file_set_boolean(kf, "sonido", "silencio", prefs.mute);
     if (prefs.last_uri)

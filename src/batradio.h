@@ -14,7 +14,7 @@
 #define BAT_NAME    "BatRadio"
 #define BAT_APP     "batradio"
 #ifndef BAT_VERSION
-#define BAT_VERSION "0.1.0"
+#define BAT_VERSION "0.2.0"
 #endif
 #define BAT_USER_AGENT BAT_NAME "/" BAT_VERSION
 
@@ -43,6 +43,8 @@ typedef struct {
     char *uri;
     char *title;      /* NULL si no tiene */
     char *genre;      /* el group-title de las .m3u; NULL si no tiene */
+    char *logo;       /* tvg-logo="…" */
+    char *homepage;   /* homepage="…" (la página de la radio) */
 } PlEntry;
 
 typedef struct {
@@ -74,6 +76,9 @@ typedef enum {
 
 typedef struct Player Player;
 typedef void (*PlayerNotify)(Player *p, gpointer data);
+#define PLAYER_BARS 20
+/* las barritas: n valores en dB (de -80 a 0), unas 20 veces por segundo */
+typedef void (*PlayerSpectrum)(const float *db, int n, gpointer data);
 
 Player     *player_new(PlayerNotify notify, gpointer data);
 void        player_free(Player *p);
@@ -96,6 +101,11 @@ const char *player_codec(Player *p);
 guint       player_bitrate(Player *p);   /* bits por segundo; 0 si no se sabe */
 const char *player_error(Player *p);
 const char *player_missing(Player *p);   /* qué plugin de GStreamer falta y cómo instalarlo */
+const char *player_stream_uri(Player *p); /* la dirección del sonido que suena (para grabar) */
+gboolean    player_has_eq(Player *p);
+gboolean    player_has_spectrum(Player *p);
+void        player_set_eq_band(Player *p, int band, double db);   /* 0 a 9, en dB */
+void        player_set_spectrum(Player *p, PlayerSpectrum cb, gpointer data);  /* NULL: apagado */
 
 /* ---- la lista de radios (stations.c) -------------------------------- */
 
@@ -106,6 +116,9 @@ enum {
     ST_URI,
     ST_AUTO,     /* gboolean: el nombre es provisorio (el host), se cambia por el
                     que da la radio */
+    ST_LOGO,     /* GdkPixbuf: el ícono de la radio, chico, o NULL */
+    ST_LOGO_URL, /* tvg-logo */
+    ST_HOMEPAGE, /* la página de la radio */
     ST_N
 };
 
@@ -113,12 +126,23 @@ GtkListStore *stations_load(void);
 gboolean      stations_save(GtkListStore *store);
 void          stations_append(GtkListStore *store, GtkTreeIter *it, const char *name,
                               const char *genre, const char *uri, gboolean autoname);
+void          stations_append_entry(GtkListStore *store, GtkTreeIter *it, PlEntry *e);
 gboolean      stations_find(GtkListStore *store, const char *uri, GtkTreeIter *it);
 
 /* ---- preferencias (prefs.c, ~/.config/batradio/batradio.conf) ------- */
 
+#define EQ_BANDS 10
+typedef enum { LAYOUT_HORIZONTAL, LAYOUT_VERTICAL } BatLayout;
+
 typedef struct {
-    int      width, height;
+    int      width, height;         /* la ventana horizontal */
+    int      vwidth, vheight;       /* la ventana vertical */
+    BatLayout layout;
+    int      paned;                 /* el ancho del panel izquierdo (horizontal) */
+    gboolean show_eq, show_eq_v;      /* el ecualizador, en la horizontal y en la vertical */
+    gboolean show_spectrum;
+    gboolean eq_on;
+    double   eq[EQ_BANDS];          /* dB */
     double   volume;        /* 0 a 1 */
     gboolean mute;
     char    *last_uri;      /* la última radio que sonó */
@@ -129,6 +153,33 @@ extern BatPrefs prefs;
 void  prefs_load(void);
 void  prefs_save(void);
 char *prefs_path(const char *name);   /* ~/.config/batradio/NAME */
+
+/* ---- las barritas (spectrum.c) y el ecualizador (equalizer.c) --------- */
+
+GtkWidget *spectrum_new(void);
+void       spectrum_push(GtkWidget *w, const float *db, int n);
+GtkWidget *eq_panel_new(Player *p);
+void       eq_apply(Player *p);
+
+/* ---- grabar (record.c) ------------------------------------------------ */
+
+typedef void (*RecordDone)(gpointer data);   /* terminó sola (error o se cortó) */
+gboolean    record_start(const char *uri, const char *station, const char *codec,
+                         RecordDone done, gpointer data, GError **err);
+void        record_stop(void);
+gboolean    record_active(void);
+void        record_status(int *secs, gint64 *bytes, char **path, char **error);
+const char *record_dir(void);
+
+/* ---- los íconos de las radios (logos.c) --------------------------------- */
+
+typedef void (*LogoReady)(const char *station_uri, gpointer data);
+void       logos_init(LogoReady cb, gpointer data);
+GdkPixbuf *logos_get(const char *uri, int size);
+void       logos_want(const char *uri, const char *logo_url, const char *homepage, gboolean force);
+gboolean   logos_set_custom(const char *uri, const char *file, GError **err);
+void       logos_remove_custom(const char *uri);
+gboolean   logos_has_custom(const char *uri);
 
 /* ---- ventana (window.c) y atajos (shortcuts.c) ---------------------- */
 
