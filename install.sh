@@ -20,8 +20,8 @@ cd "$(dirname "$0")"
 # ---- datos de esta app -------------------------------------------------
 APP=batradio
 NAME=BatRadio
-PC_DEPS="gtk+-2.0 gstreamer-1.0 gstreamer-pbutils-1.0 libcurl"
-DEB_PKGS="build-essential pkg-config gettext libgtk2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
+PC_DEPS="gtk+-2.0 gstreamer-1.0 gstreamer-pbutils-1.0 libcurl json-glib-1.0"
+DEB_PKGS="build-essential pkg-config gettext libgtk2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev libjson-glib-dev iso-codes gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
 SLACK_SBO=""        # lo que Slackware 15.0 no trae (SlackBuilds)
 MENU="Multimedia"
 # ------------------------------------------------------------------------
@@ -117,7 +117,7 @@ if [ -n "$MISSING_TOOLS$MISSING" ]; then
             say "    ./install.sh --deps"
             exit 1
         else
-            die "Slackware 15.0 trae todo lo necesario en la instalación completa (gtk+2 y gstreamer en la serie l, curl en la n); revisá que estén las series l, n y d"
+            die "Slackware 15.0 trae todo lo necesario en la instalación completa (gtk+2, gstreamer y json-glib en la serie l, curl en la n); revisá que estén las series l, n y d"
         fi ;;
     *)
         die "instalá con tu gestor de paquetes los equivalentes a:$MISSING (con sus archivos de desarrollo)" ;;

@@ -14,7 +14,7 @@
 #define BAT_NAME    "BatRadio"
 #define BAT_APP     "batradio"
 #ifndef BAT_VERSION
-#define BAT_VERSION "0.3.0"
+#define BAT_VERSION "0.4.0"
 #endif
 #define BAT_USER_AGENT BAT_NAME "/" BAT_VERSION
 
@@ -149,6 +149,8 @@ typedef struct {
     gboolean mute;
     char    *last_uri;      /* la última radio que sonó */
     char    *last_dir;      /* la última carpeta de Abrir */
+    char    *rb_country;    /* buscador: el país (código), "" = todos, NULL = el del idioma */
+    int      rb_order;      /* buscador: cómo ordenar */
 } BatPrefs;
 
 extern BatPrefs prefs;
@@ -183,11 +185,25 @@ gboolean   logos_set_custom(const char *uri, const char *file, GError **err);
 void       logos_remove_custom(const char *uri);
 gboolean   logos_has_custom(const char *uri);
 void       logos_rename(const char *old_uri, const char *new_uri);
+GdkPixbuf *logos_decode(const char *data, gsize len);   /* NULL si no sirve de ícono */
+void       logos_put(const char *uri, GdkPixbuf *pb);
+
+/* ---- el buscador de Radio Browser (browser.c) ------------------------ */
+
+void browser_show(GtkWindow *parent);
+void browser_list_changed(void);   /* para marcar las que ya están en la lista */
 
 /* ---- ventana (window.c) y atajos (shortcuts.c) ---------------------- */
 
 void bat_window_new(void);
 void bat_open(const char *location, gboolean play);   /* argumentos, arrastrar */
+/* lo que usa el buscador */
+gboolean bat_has(const char *uri);
+void     bat_listen(const char *uri, const char *name, const char *genre,
+                    const char *homepage, GdkPixbuf *logo);   /* sin agregarla */
+gboolean bat_add(const char *uri, const char *name, const char *genre,
+                 const char *logo_url, const char *homepage, GdkPixbuf *logo);
+char    *bat_style_for(const char *tags, const char *country);
 void shortcuts_show(GtkWindow *parent, GtkWidget *menubar);
 
 #endif

@@ -41,6 +41,29 @@ typedef struct {
 
 static BatWin W;
 
+/* La radio que se escucha desde el buscador sin agregarla a la lista */
+static struct {
+    char      *uri, *name, *genre, *homepage;
+    GdkPixbuf *logo;
+} P;
+
+static void
+preview_clear(void)
+{
+    g_clear_pointer(&P.uri, g_free);
+    g_clear_pointer(&P.name, g_free);
+    g_clear_pointer(&P.genre, g_free);
+    g_clear_pointer(&P.homepage, g_free);
+    g_clear_object(&P.logo);
+}
+
+/* se está escuchando una radio que no está en la lista */
+static gboolean
+previewing(void)
+{
+    return P.uri && g_strcmp0(P.uri, player_location(W.player)) == 0;
+}
+
 static GtkAction *
 act(const char *name)
 {
@@ -191,6 +214,7 @@ play_iter(GtkTreeIter *it)
     gtk_tree_model_get(GTK_TREE_MODEL(W.store), it, ST_URI, &uri, -1);
     if (record_active() && g_strcmp0(uri, player_location(W.player)) != 0)
         stop_recording();   /* lo que se grababa era de la otra radio */
+    preview_clear();
     set_current(it);
     want_logo(it, FALSE);
     select_iter(it);
@@ -234,6 +258,14 @@ set_logo(void)
             g_object_unref(pb);
             return;
         }
+    } else if (previewing() && P.logo) {
+        int        w = gdk_pixbuf_get_width(P.logo), h = gdk_pixbuf_get_height(P.logo);
+        double     s = (double)px / MAX(w, h);
+        GdkPixbuf *pb = gdk_pixbuf_scale_simple(P.logo, MAX(1, w * s), MAX(1, h * s),
+                                                GDK_INTERP_BILINEAR);
+        gtk_image_set_from_pixbuf(GTK_IMAGE(W.logo), pb);
+        g_object_unref(pb);
+        return;
     }
     for (i = 0; names[i]; i++)
         if (gtk_icon_theme_has_icon(t, names[i])) {
@@ -305,6 +337,11 @@ update_all(void)
         }
     }
 
+    if (!have && previewing()) {
+        name = g_strdup(P.name);
+        genre = g_strdup(P.genre);
+    }
+
     /* arriba: la radio y el tema */
     esc = g_markup_escape_text(name ? name : BAT_NAME, -1);
     line = g_strdup_printf("<span size='large' weight='bold'>%s</span>", esc);
@@ -366,6 +403,22 @@ update_all(void)
         g_free(a);
         g_free(host);
     }
+    if (!have && previewing()) {
+        const char *home = player_homepage(p) ? NULL : P.homepage;
+        if (home && uri_is_remote(home)) {
+            char *host = uri_host(home);
+            char *a = g_markup_printf_escaped("<a href=\"%s\">%s</a>", home, host);
+            if (detail->len)
+                g_string_append(detail, "  ·  ");
+            g_string_append(detail, a);
+            g_free(a);
+            g_free(host);
+        }
+        esc = g_markup_printf_escaped("%s<i>%s</i>", detail->len ? "  ·  " : "",
+                                      _("not in your list"));
+        g_string_append(detail, esc);
+        g_free(esc);
+    }
     line = g_strdup_printf("<small>%s</small>", detail->str);
     gtk_label_set_markup(GTK_LABEL(W.detail_label), line);
     g_free(line);
@@ -410,7 +463,7 @@ update_all(void)
                      "tooltip", on ? _("Stop the radio (Space)") : _("Listen to the chosen station (Space)"),
                      NULL);
         gtk_action_set_sensitive(act("CopyTitle"), player_title(p) != NULL && st == PS_PLAYING);
-        gtk_action_set_sensitive(act("Reconnect"), have);
+        gtk_action_set_sensitive(act("Reconnect"), have || previewing());
     }
 
     /* los avisos */
@@ -587,6 +640,112 @@ bat_open(const char *location, gboolean play)
     g_free(loc);
 }
 
+/* ---- lo que usa el buscador de Radio Browser ----------------------- */
+
+gboolean
+bat_has(const char *uri)
+{
+    GtkTreeIter it;
+
+    return uri && stations_find(W.store, uri, &it);
+}
+
+void
+bat_listen(const char *uri, const char *name, const char *genre, const char *homepage,
+           GdkPixbuf *logo)
+{
+    GtkTreeIter it;
+
+    if (stations_find(W.store, uri, &it)) {   /* ya está: como cualquier otra */
+        play_iter(&it);
+        return;
+    }
+    if (record_active() && g_strcmp0(uri, player_location(W.player)) != 0)
+        stop_recording();
+    preview_clear();
+    P.uri = g_strdup(uri);
+    P.name = g_strdup(name);
+    P.genre = g_strdup(genre);
+    P.homepage = g_strdup(homepage);
+    P.logo = logo ? g_object_ref(logo) : NULL;
+    set_current(NULL);
+    gtk_tree_selection_unselect_all(gtk_tree_view_get_selection(GTK_TREE_VIEW(W.list)));
+    player_open(W.player, uri);
+    player_play(W.player);
+    update_all();
+}
+
+/* Agrega una radio del buscador. FALSE si ya estaba. Si es la que se está
+ * escuchando, pasa a ser la de la lista. */
+gboolean
+bat_add(const char *uri, const char *name, const char *genre, const char *logo_url,
+        const char *homepage, GdkPixbuf *logo)
+{
+    GtkTreeIter it;
+    gboolean    was_preview = previewing() && g_str_equal(P.uri, uri);
+
+    if (!uri || stations_find(W.store, uri, &it))
+        return FALSE;
+    if (logo)
+        logos_put(uri, logo);
+    add_station_full(uri, name, genre, logo_url, homepage, FALSE);
+    if (was_preview && stations_find(W.store, uri, &it)) {
+        preview_clear();
+        set_current(&it);
+        g_free(prefs.last_uri);
+        prefs.last_uri = g_strdup(uri);
+        update_all();
+    }
+    return TRUE;
+}
+
+/* El estilo para una radio nueva: uno de la lista que coincida con alguna
+ * de sus etiquetas («jazz» → «Jazz»); si no, la primera etiqueta con
+ * mayúscula; si no tiene, el país. */
+char *
+bat_style_for(const char *tags, const char *country)
+{
+    GHashTable *styles = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    GtkTreeIter it;
+    gboolean    valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(W.store), &it);
+    char      **v = g_strsplit(tags ? tags : "", ",", -1), *res = NULL;
+    int         i;
+
+    while (valid) {
+        char *g;
+        gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_GENRE, &g, -1);
+        if (g && *g)
+            g_hash_table_insert(styles, g_utf8_casefold(g, -1), g);
+        else
+            g_free(g);
+        valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(W.store), &it);
+    }
+    for (i = 0; v[i] && !res; i++) {
+        char       *k = g_utf8_casefold(g_strstrip(v[i]), -1);
+        const char *s = g_hash_table_lookup(styles, k);
+        if (s)
+            res = g_strdup(s);
+        g_free(k);
+    }
+    if (!res && v[0] && *v[0]) {
+        gunichar c = g_utf8_get_char(v[0]);
+        char     up[8] = "";
+        g_unichar_to_utf8(g_unichar_totitle(c), up);
+        res = g_strconcat(up, g_utf8_next_char(v[0]), NULL);
+    }
+    if (!res)
+        res = g_strdup(country && *country ? country : "");
+    g_strfreev(v);
+    g_hash_table_destroy(styles);
+    return res;
+}
+
+static void
+a_browse(GtkAction *a, gpointer data)
+{
+    browser_show(GTK_WINDOW(W.win));
+}
+
 /* ---- acciones ---------------------------------------------------- */
 
 static void
@@ -653,6 +812,10 @@ a_reconnect(GtkAction *a, gpointer data)
 
     if (current_iter(&it))
         play_iter(&it);
+    else if (previewing()) {
+        player_open(W.player, P.uri);
+        player_play(W.player);
+    }
 }
 
 static void
@@ -1608,6 +1771,7 @@ list_changed(gpointer data)
     schedule_save();
     refresh_styles();
     update_all();
+    browser_list_changed();
     return FALSE;
 }
 
@@ -2010,6 +2174,7 @@ static const GtkActionEntry entries[] = {
     { "ViewMenu",  NULL, N_("_View"), NULL, NULL, NULL },
     { "HelpMenu",  NULL, N_("_Help"), NULL, NULL, NULL },
 
+    { "Browse",  GTK_STOCK_FIND,   N_("_Search Stations on the Internet…"), "<control>B", N_("Look for stations in Radio Browser and add them with one click"), G_CALLBACK(a_browse) },
     { "AddUrl",  GTK_STOCK_ADD,    N_("_Add a Station…"), "<control>L", N_("Add a station by its address and listen to it"), G_CALLBACK(a_add_url) },
     { "Open",    GTK_STOCK_OPEN,   N_("_Import a List…"), "<control>O", N_("Add the stations of a .m3u, .pls or .xspf file, or replace your list with them"), G_CALLBACK(a_import) },
     { "Export",  GTK_STOCK_SAVE_AS, N_("_Export the List…"), "<shift><control>S", N_("Save your list of stations as .m3u, .pls or .xspf"), G_CALLBACK(a_export) },
@@ -2062,7 +2227,7 @@ static const char *ui_xml =
 "<ui>"
 " <menubar name='Menu'>"
 "  <menu action='RadioMenu'>"
-"   <menuitem action='AddUrl'/>"
+"   <menuitem action='Browse'/><menuitem action='AddUrl'/>"
 "   <separator/><menuitem action='Open'/><menuitem action='Export'/>"
 "   <separator/><menuitem action='CopyUri'/><menuitem action='ChooseIcon'/><menuitem action='RemoveIcon'/>"
 "   <menuitem action='Remove'/>"
@@ -2091,7 +2256,7 @@ static const char *ui_xml =
 " <toolbar name='Toolbar'>"
 "  <toolitem action='Prev'/><toolitem action='PlayStop'/><toolitem action='Next'/>"
 "  <separator/><toolitem action='Record'/>"
-"  <separator/><toolitem action='AddUrl'/><toolitem action='Open'/><toolitem action='Export'/>"
+"  <separator/><toolitem action='Browse'/><toolitem action='AddUrl'/><toolitem action='Open'/><toolitem action='Export'/>"
 "  <separator name='SepC'/><toolitem action='Remove'/><toolitem action='CopyTitle'/>"
 "  <toolitem action='Reconnect'/>"
 "  <toolitem action='Mute'/>"
@@ -2485,6 +2650,7 @@ bat_window_new(void)
     g_object_set(act("Prev"), "short-label", _("Previous"), NULL);
     g_object_set(act("Next"), "short-label", _("Next"), NULL);
     g_object_set(act("AddUrl"), "short-label", _("Add"), NULL);
+    g_object_set(act("Browse"), "short-label", _("Search"), NULL);
     g_object_set(act("Open"), "short-label", _("Import"), NULL);
     g_object_set(act("Export"), "short-label", _("Export"), NULL);
     g_object_set(act("Remove"), "short-label", _("Remove"), NULL);

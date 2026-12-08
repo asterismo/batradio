@@ -47,15 +47,40 @@ igual.
 
 ## Estado
 
-**Versión 0.3.0: etapas 1 a 3 de 6.** Escuchar (la lista con radios de
+**Versión 0.4.0: etapas 1 a 4 de 6.** Escuchar (la lista con radios de
 ejemplo, el tema que suena, las listas `.m3u`/`.pls`/`.xspf`, la
 reconexión automática), el equipo de audio (las dos disposiciones, las
-barritas, el ecualizador, grabar y los íconos de las radios) y la lista
-(editar, ordenar, estilos, buscar, importar y exportar). El buscador de
-Radio Browser, el historial y la bandeja del sistema vienen en las etapas
+barritas, el ecualizador, grabar y los íconos de las radios), la lista
+(editar, ordenar, estilos, buscar, importar y exportar) y el buscador de
+Radio Browser. El historial y la bandeja del sistema vienen en las etapas
 siguientes (ver [Plan](#plan)).
 
-## Qué hace (versión 0.3.0)
+## Qué hace (versión 0.4.0)
+
+- **Buscar radios en internet** (*Ctrl+B*, o *Buscar* en la barra), en
+  [Radio Browser](https://www.radio-browser.info), un directorio libre
+  de decenas de miles de radios, hecho por su comunidad:
+  - por **nombre**, **estilo** (como lo llaman las radios, en inglés:
+    *jazz*, *rock*, *tango*, *news*… con los más comunes para elegir) y
+    **país** (de entrada, el del idioma: con `es_UY`, Uruguay; los nombres
+    de los países salen de iso-codes, en castellano). Se ordenan por las
+    más votadas, las más escuchadas, las de moda o por nombre; *Más
+    resultados* trae las 100 siguientes;
+  - cada resultado con su **ícono**, de dónde es, sus estilos y la
+    calidad (*MP3 · 128 kbps*);
+  - **doble clic** (o *Escuchar*) la pone a sonar **sin agregarla**: arriba
+    dice «no está en tu lista»;
+  - **un clic en el +** del renglón (o *Insert*, o *Agregar a la lista*
+    con varias elegidas) la **agrega**, con su ícono, su página y un
+    estilo: uno de los que ya tenés si coincide con alguna de sus
+    etiquetas (*jazz* → *Jazz*), si no su primera etiqueta, y si no tiene,
+    el país. Si es la que estaba sonando, pasa a ser la de la lista. Las
+    que ya están en tu lista llevan una tilde.
+  - Se recuerdan el país y el orden elegidos.
+  - Los servidores de Radio Browser se averiguan por DNS (como pide su
+    documentación) y, si uno no contesta, se prueba con otro. Buscar
+    consulta a radio-browser.info, y escuchar o agregar una radio le avisa
+    que alguien la eligió (así saben cuáles se usan); no se manda nada más.
 
 - **Dos disposiciones** (*Ver → Disposición*):
   - **Horizontal**, la que viene: a la izquierda el equipo de audio (la
@@ -198,13 +223,15 @@ siguientes (ver [Plan](#plan)).
 | `gst-plugins-libav` | l | AAC (opcional: algunas radios) |
 | `gst-plugins-bad-free` | l | HLS, `.m3u8` (opcional: algunas radios) |
 | `glib-networking` | l | las radios por https |
+| `json-glib` | l | el buscador de Radio Browser |
+| `iso-codes` | l | los nombres de los países en castellano (opcional) |
 | `curl` | n | bajar las listas `.pls` y `.m3u` y los íconos, y grabar |
 | `xdg-utils` | x | abrir la página de la radio (respaldo de `xdg-open`) |
 | `gcc`, `make`, `pkg-config` | d | compilar |
 | `gettext-tools` | d | traducciones (opcional) |
 
 Todo viene en la instalación completa de Slackware 15.0 (GTK+ 2.24.33,
-GLib 2.70, GStreamer 1.18.5, curl 7.81). BatRadio no usa nada de GLib más
+GLib 2.70, GStreamer 1.18.5, json-glib 1.6.6, curl 7.81). BatRadio no usa nada de GLib más
 nuevo que la 2.70 (`make check-glib` lo comprueba).
 
 **Debian / Ubuntu**
@@ -212,7 +239,7 @@ nuevo que la 2.70 (`make check-glib` lo comprueba).
 ```sh
 sudo apt install build-essential pkg-config gettext libgtk2.0-dev \
     libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev \
-    gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+    libjson-glib-dev iso-codes gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
     gstreamer1.0-plugins-bad gstreamer1.0-libav
 ```
 
@@ -254,7 +281,7 @@ Eso usa `slackbuild/build-all.sh`, que arma el `.tgz` de BatRadio con
 `slackbuild/batradio.SlackBuild` y lo instala con `upgradepkg`. Los
 paquetes quedan en `/tmp`. El SlackBuild detecta solo si la máquina es
 i586/i686 (32 bits) o x86_64, y también sirve suelto, al estilo
-SlackBuilds.org, con `batradio-0.3.0.tar.gz` en `slackbuild/`.
+SlackBuilds.org, con `batradio-0.4.0.tar.gz` en `slackbuild/`.
 
 ## Desinstalar
 
@@ -316,7 +343,7 @@ y los `.po`.
 | `Alt+↑` / `Alt+↓` | Subir / bajar la radio (o arrastrarla) | `Ctrl+F` | Buscar en la lista |
 | `Supr` | Quitar de la lista | `Ctrl+C` | Copiar el título del tema |
 | `Ctrl+Alt+H` | Barra de herramientas compacta | `F1` | Atajos de teclado |
-| `Ctrl+Q` | Salir | | |
+| `Ctrl+B` | Buscar radios en internet | `Ctrl+Q` | Salir |
 
 ## Uso
 
@@ -339,9 +366,9 @@ batradio misradios.m3u                       # agrega las radios de la lista
 3. ~~**La lista**: editar, ordenar (arrastrando, con el teclado o todo
    junto), los estilos como carpetas, buscar, importar y exportar
    (`.m3u`, `.pls`, `.xspf`; agregar o reemplazar)~~ ✔
-4. **Buscador de Radio Browser** (radio-browser.info): por nombre, país
-   (Uruguay primero si el idioma es `es_UY`), idioma y estilo; **agregar a
-   la lista con un clic**, con su ícono
+4. ~~**Buscador de Radio Browser** (radio-browser.info): por nombre, estilo
+   y país (Uruguay de entrada si el idioma es `es_UY`), escuchar sin
+   agregar, **agregar a la lista con un clic**, con su ícono~~ ✔
 5. **Historial de temas** (lo que sonó en cada radio, con la hora; copiar,
    buscar), grabar cortando por tema y **temporizador** para apagar
 6. **Bandeja del sistema** (seguir sonando con la ventana cerrada),
@@ -372,6 +399,7 @@ src/spectrum.c  las barritas (cairo)
 src/equalizer.c el ecualizador gráfico de 10 bandas
 src/record.c    grabar: segunda conexión con libcurl, directo al archivo
 src/logos.c     los íconos de las radios: bajarlos, guardarlos, el propio
+src/browser.c   el buscador de Radio Browser (json-glib)
 src/prefs.c     preferencias
 ```
 
@@ -381,7 +409,9 @@ data/icons/make_icons.py  los dibuja, igual en toda la familia (make icons)
 ```
 
 Para probar sin placa de sonido (en una máquina virtual, por ejemplo):
-`BATRADIO_AUDIO_SINK=fakesink ./batradio`.
+`BATRADIO_AUDIO_SINK=fakesink ./batradio`. Para probar el buscador con
+otro servidor que conteste como Radio Browser:
+`BATRADIO_RB_SERVER=http://127.0.0.1:8765 ./batradio`.
 
 ## Ícono
 

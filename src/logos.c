@@ -326,6 +326,30 @@ usable(GdkPixbuf *pb)
     return w >= 16 && h >= 16 && r > .6 && r < 1.67;
 }
 
+/* Para el buscador: una imagen bajada, como pixbuf (NULL si no sirve) */
+GdkPixbuf *
+logos_decode(const char *data, gsize len)
+{
+    GdkPixbuf *pb = data && len ? decode(data, len) : NULL;
+
+    if (pb && !usable(pb)) {
+        g_object_unref(pb);
+        pb = NULL;
+    }
+    return pb;
+}
+
+/* El ícono que ya se bajó el buscador: se guarda y no se vuelve a bajar */
+void
+logos_put(const char *uri, GdkPixbuf *pb)
+{
+    if (!uri || !pb || logos_has_custom(uri))
+        return;
+    save_logo(uri, pb, cache_png, NULL);
+    if (ready_cb)
+        ready_cb(uri, ready_data);
+}
+
 static void job_next(void);
 
 static void
