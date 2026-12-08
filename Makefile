@@ -6,7 +6,7 @@
 # (la de Slackware 15.0). Ver README.md, o usar ./install.sh, que hace todo.
 
 APP      = batradio
-VERSION  = 0.1.0
+VERSION  = 0.2.0
 
 PREFIX  ?= /usr/local
 BINDIR  ?= $(PREFIX)/bin
@@ -31,7 +31,8 @@ ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-unused-parameter \
 ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 
 SRC = src/main.c src/tbstyle.c src/window.c src/player.c src/playlist.c src/fetch.c \
-      src/stations.c src/prefs.c src/shortcuts.c
+      src/stations.c src/prefs.c src/shortcuts.c src/spectrum.c src/equalizer.c \
+      src/record.c src/logos.c
 OBJ = $(SRC:.c=.o)
 HDR = src/batradio.h src/tbstyle.h
 

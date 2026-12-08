@@ -7,13 +7,17 @@ C/GTK2: thousands of stations from Radio Browser, favorites, now playing,
 recording. Made for 32-bit Slackware.*
 
 Reproductor de radio por internet liviano, escrito en C con GTK+ 2 y
-GStreamer. Se parece a Goodvibes: arriba la radio que suena y el tema, abajo
-la lista de radios. Slackware 15.0 no trae ningún programa así, y BatRadio
-anda bien en una máquina vieja de 32 bits con poca memoria.
+GStreamer, con aire de equipo de audio de los de antes: el analizador de
+barritas, el ecualizador gráfico y el botón de grabar, al lado de la lista
+de radios. También se puede tener vertical, como Goodvibes. Slackware 15.0
+no trae ningún programa así, y BatRadio anda bien en una máquina vieja de
+32 bits con poca memoria.
 
-| Sonando | La lista, con las radios de Uruguay arriba |
-|---|---|
-| <img src="data/screenshots/principal.png" width="390" alt="BatRadio sonando: la radio, el tema y la lista"> | <img src="data/screenshots/lista.png" width="390" alt="La lista de radios, con las de Uruguay arriba"> |
+<p align="center"><img src="data/screenshots/horizontal.png" alt="BatRadio horizontal: la radio con su ícono, las barritas, grabando, el ecualizador y la lista" width="640"></p>
+
+| Vertical (*Ver → Disposición*) |
+|---|
+| <img src="data/screenshots/vertical.png" width="390" alt="BatRadio vertical, con la lista abajo"> |
 
 ## La familia
 
@@ -43,13 +47,52 @@ igual.
 
 ## Estado
 
-**Versión 0.1.0: etapa 1 de 6 («Escuchar»).** La ventana, la lista de
-radios (con radios de ejemplo), escuchar, el volumen, el tema que suena,
-las listas `.m3u`/`.pls`/`.xspf` y la reconexión automática. El buscador
-de Radio Browser, el ecualizador, grabar y la bandeja del sistema vienen
-en las etapas siguientes (ver [Plan](#plan)).
+**Versión 0.2.0: etapas 1 y 2 de 6.** Escuchar (la lista con radios de
+ejemplo, el tema que suena, las listas `.m3u`/`.pls`/`.xspf`, la
+reconexión automática) y el equipo de audio: las dos disposiciones, las
+barritas, el ecualizador, grabar y los íconos de las radios. Editar la
+lista, el buscador de Radio Browser, el historial y la bandeja del sistema
+vienen en las etapas siguientes (ver [Plan](#plan)).
 
-## Qué hace (versión 0.1.0)
+## Qué hace (versión 0.2.0)
+
+- **Dos disposiciones** (*Ver → Disposición*):
+  - **Horizontal**, la que viene: a la izquierda el equipo de audio (la
+    radio con su ícono grande, el tema, las barritas, grabar, el volumen y
+    el ecualizador) y a la derecha la lista de radios. El ancho del panel
+    se arrastra y se recuerda.
+  - **Vertical**, como Goodvibes: arriba lo que suena, las barritas y
+    grabar, y abajo la lista. El ecualizador se prende aparte
+    (*Ctrl+E*), para no quitarle lugar a la lista.
+  - Cada una recuerda su tamaño de ventana. *Ctrl+Alt+1* y *Ctrl+Alt+2*
+    pasan de una a otra.
+- **Las barritas**, como el analizador de un equipo hi‑fi viejo: 20 bandas
+  de 32 Hz a 16 kHz, hechas de segmentos verdes, amarillos y rojos sobre
+  fondo negro, con el pico de cada banda que queda un momento arriba y
+  cae despacio. Salen del elemento `spectrum` de GStreamer.
+  *Ver → Espectro* (*Ctrl+Alt+S*) las apaga, y entonces GStreamer ni las
+  calcula (para la máquina más vieja).
+- **El ecualizador gráfico** de 10 bandas (30 Hz a 16 kHz, ±12 dB), con
+  ajustes hechos (Plano, Rock, Pop, Jazz, Clásica, Electrónica, Voz, Más
+  graves, Más agudos, Loudness) y una casilla para prenderlo y apagarlo.
+  Doble clic en una banda la vuelve a 0. Se recuerda.
+- **Grabar** (*Ctrl+R*, o el botón rojo): lo que suena se guarda **tal
+  cual llega, sin recodificar** (el MP3 queda MP3; el AAC, AAC), en
+  `~/Música/BatRadio/`, con el nombre de la radio, la fecha y la hora. Se
+  ve el tiempo y lo que lleva; el botón de la carpeta la abre. Graba por
+  una segunda conexión, sin los títulos metidos en el medio, y si se
+  corta vuelve a conectar y sigue en el mismo archivo. Cambiar de radio
+  termina la grabación. Las radios HLS (`.m3u8`) todavía no se pueden
+  grabar.
+- **Los íconos de las radios**, en la lista y grande arriba:
+  - los que trae la lista (`tvg-logo="…"`, como en las listas de IPTV);
+  - si no, el de la página de la radio (el `homepage="…"` de la lista, o
+    el que manda la radio al sonar): el `apple-touch-icon`, la imagen de
+    la página si es cuadrada, o el *favicon*. Se bajan de a uno, de fondo,
+    y quedan en `~/.cache/batradio/logos/`;
+  - **uno propio**: clic derecho sobre la radio → *Elegir un ícono…*
+    (cualquier imagen; se guarda en `~/.config/batradio/logos/`).
+    *Quitar mi ícono* vuelve al de la radio.
 
 - **La ventana, como Goodvibes**: arriba la radio que suena, el tema
   (*Artista - Tema*, lo que manda la radio), el estilo y su página web, y
@@ -110,9 +153,10 @@ en las etapas siguientes (ver [Plan](#plan)).
 - **Atajos de teclado** (*F1*): la lista de todos, armada a partir de los
   menús (así nunca queda desactualizada), más los que no están en ningún
   menú.
-- **Liviano**: la ventana no espera nunca a la red (las listas se bajan en
-  un hilo aparte) y GStreamer solo arma la parte de sonido, sin video.
-  Sonando una radio MP3, BatRadio ocupa unos 50 MB (medido en 64 bits).
+- **Liviano**: la ventana no espera nunca a la red (las listas y los
+  íconos se bajan en un hilo aparte) y GStreamer solo arma la parte de
+  sonido, sin video. Sonando una radio MP3, con las barritas, BatRadio
+  ocupa unos 75 MB (medido en 64 bits; sin las barritas, unos 50 MB).
 
 ## Dependencias
 
@@ -122,11 +166,11 @@ en las etapas siguientes (ver [Plan](#plan)).
 |---|---|---|
 | `gtk+2`, `glib2` | l | interfaz |
 | `gstreamer`, `gst-plugins-base` | l | el sonido |
-| `gst-plugins-good` | l | las radios por http, los títulos de los temas (ICY), MP3 |
+| `gst-plugins-good` | l | las radios por http, los títulos de los temas (ICY), MP3, el ecualizador y las barritas |
 | `gst-plugins-libav` | l | AAC (opcional: algunas radios) |
 | `gst-plugins-bad-free` | l | HLS, `.m3u8` (opcional: algunas radios) |
 | `glib-networking` | l | las radios por https |
-| `curl` | n | bajar las listas `.pls` y `.m3u` |
+| `curl` | n | bajar las listas `.pls` y `.m3u` y los íconos, y grabar |
 | `xdg-utils` | x | abrir la página de la radio (respaldo de `xdg-open`) |
 | `gcc`, `make`, `pkg-config` | d | compilar |
 | `gettext-tools` | d | traducciones (opcional) |
@@ -182,7 +226,7 @@ Eso usa `slackbuild/build-all.sh`, que arma el `.tgz` de BatRadio con
 `slackbuild/batradio.SlackBuild` y lo instala con `upgradepkg`. Los
 paquetes quedan en `/tmp`. El SlackBuild detecta solo si la máquina es
 i586/i686 (32 bits) o x86_64, y también sirve suelto, al estilo
-SlackBuilds.org, con `batradio-0.1.0.tar.gz` en `slackbuild/`.
+SlackBuilds.org, con `batradio-0.2.0.tar.gz` en `slackbuild/`.
 
 ## Desinstalar
 
@@ -195,8 +239,9 @@ Si se instaló como paquete de Slackware, `uninstall.sh` usa `removepkg`
 (también se puede correr `removepkg batradio` directamente). Si se instaló
 a mano: `sudo make uninstall`, con el mismo `PREFIX`.
 
-`--purge` borra `~/.config/batradio` (las preferencias y tu lista de
-radios) y `~/.cache/batradio`.
+`--purge` borra `~/.config/batradio` (las preferencias, tu lista de radios
+y los íconos que elegiste) y `~/.cache/batradio` (los íconos bajados). Las
+grabaciones (`~/Música/BatRadio`) no se tocan.
 
 ## Idiomas
 
@@ -236,6 +281,8 @@ y los `.po`.
 | `Doble clic`, `Enter` | Escuchar la radio de la lista | Escribir | Buscar en la lista |
 | `Ctrl+←` / `Ctrl+→` | Radio anterior / siguiente | `Ctrl+M` | Silencio |
 | `+` / `-`, `Ctrl+↑` / `Ctrl+↓` | Más fuerte / más bajo | Rueda del mouse | Volumen (arriba) |
+| `Ctrl+R` | Grabar | `Ctrl+E` | Ecualizador |
+| `Ctrl+Alt+1` / `Ctrl+Alt+2` | Horizontal / vertical | `Ctrl+Alt+S` | Espectro (las barritas) |
 | `Ctrl+L` | Agregar una radio | `Ctrl+O` | Abrir una lista |
 | `Supr` | Quitar de la lista | `Ctrl+C` | Copiar el título del tema |
 | `Ctrl+Alt+H` | Barra de herramientas compacta | `F1` | Atajos de teclado |
@@ -251,28 +298,25 @@ batradio misradios.m3u                       # agrega las radios de la lista
 
 ## Plan
 
-1. ~~**Escuchar**: la ventana estilo Goodvibes con la lista de radios (con
-   radios de ejemplo de varios estilos), agregar y quitar, abrir `.m3u`,
-   `.pls` y `.xspf`, escuchar, parar, volumen y silencio, el tema que
-   suena (ICY), reconexión automática, aviso claro si falta un plugin de
-   GStreamer, F1, Acerca de, README, instalador y SlackBuild~~ ✔
-2. **La lista**: editar, ordenar (arrastrando), carpetas o estilos,
-   **ícono propio** para cada radio (un archivo de imagen, para las que no
-   traen), importar y exportar `.m3u`
-3. **Buscador de Radio Browser** (radio-browser.info): por nombre, país
+1. ~~**Escuchar**: la ventana con la lista de radios (con radios de
+   ejemplo de varios estilos y de Uruguay), agregar y quitar, abrir
+   `.m3u`, `.pls` y `.xspf`, escuchar, parar, volumen y silencio, el tema
+   que suena (ICY), reconexión automática, aviso claro si falta un plugin
+   de GStreamer, F1, Acerca de, README, instalador y SlackBuild~~ ✔
+2. ~~**El equipo de audio**: dos disposiciones (horizontal y vertical), las
+   barritas, el ecualizador gráfico, grabar sin recodificar, los íconos de
+   las radios y un ícono propio para cada una~~ ✔
+3. **La lista**: editar, ordenar (arrastrando), carpetas o estilos,
+   importar y exportar `.m3u`
+4. **Buscador de Radio Browser** (radio-browser.info): por nombre, país
    (Uruguay primero si el idioma es `es_UY`), idioma y estilo; **agregar a
-   la lista con un clic**; los **logos de las radios**, bajados y guardados
-   en `~/.cache/batradio/`
-4. **Historial de temas** (lo que sonó en cada radio, con la hora; copiar,
-   buscar) y **sonido**: un **ecualizador** chico de 10 bandas y una
-   **gráfica de barritas** como la de un equipo hi‑fi (`equalizer-10bands`
-   y `spectrum`, de gst-plugins-good)
-5. **Grabar** lo que suena a un archivo (sin recodificar) y **temporizador**
-   para apagar
+   la lista con un clic**, con su ícono
+5. **Historial de temas** (lo que sonó en cada radio, con la hora; copiar,
+   buscar), grabar cortando por tema y **temporizador** para apagar
 6. **Bandeja del sistema** (seguir sonando con la ventana cerrada),
    **notificaciones** del tema nuevo (libnotify), teclas multimedia aunque
-   la ventana no esté activa, MPRIS por D-Bus (GDBus), **Preferencias**, y
-   pulido del README
+   la ventana no esté activa, MPRIS por D-Bus (GDBus), **Preferencias**
+   (la carpeta de grabaciones, entre otras), y pulido del README
 
 ## Estructura
 
@@ -282,15 +326,21 @@ po/             traducciones (plantilla .pot y un .po por idioma)
 slackbuild/     SlackBuild y build-all.sh para el paquete .tgz
 install.sh      instalador; uninstall.sh lo deshace
 src/main.c      arranque, argumentos
-src/window.c    ventana: lo que suena, la lista, menú, barra de herramientas,
-                barra de estado, agregar, abrir, arrastrar
-src/player.c    el reproductor: GStreamer (playbin), las listas de cada radio,
+src/window.c    ventana: las dos disposiciones, lo que suena, la lista, menú,
+                barra de herramientas, barra de estado, agregar, abrir,
+                arrastrar, grabar, elegir el ícono
+src/player.c    el reproductor: GStreamer (playbin) con el filtro propio
+                (ecualizador y spectrum), las listas de cada radio,
                 reconexión, títulos (ICY), qué plugin falta
 src/playlist.c  leer listas .m3u, .pls y .xspf
 src/fetch.c     bajar por HTTP con libcurl, en un hilo aparte
 src/stations.c  la lista de radios (~/.config/batradio/radios.m3u)
 src/shortcuts.c Ayuda → Atajos de teclado, armada desde los menús
 src/tbstyle.c   barra de herramientas normal o compacta (igual en la familia)
+src/spectrum.c  las barritas (cairo)
+src/equalizer.c el ecualizador gráfico de 10 bandas
+src/record.c    grabar: segunda conexión con libcurl, directo al archivo
+src/logos.c     los íconos de las radios: bajarlos, guardarlos, el propio
 src/prefs.c     preferencias
 ```
 

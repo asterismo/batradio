@@ -185,6 +185,8 @@ entry_free(gpointer e)
     g_free(pe->uri);
     g_free(pe->title);
     g_free(pe->genre);
+    g_free(pe->logo);
+    g_free(pe->homepage);
     g_free(pe);
 }
 
@@ -206,7 +208,7 @@ playlist_free(Playlist *pl)
     g_free(pl);
 }
 
-static void
+static PlEntry *
 add(Playlist *pl, const char *ref, const char *base, char *title, char *genre)
 {
     char *uri = playlist_resolve(ref, base);
@@ -216,17 +218,34 @@ add(Playlist *pl, const char *ref, const char *base, char *title, char *genre)
         e->title = title;
         e->genre = genre;
         g_ptr_array_add(pl->entries, e);
-    } else {
-        g_free(title);
-        g_free(genre);
+        return e;
     }
+    g_free(title);
+    g_free(genre);
+    return NULL;
 }
 
 /* ---- .m3u ------------------------------------------------------------- */
 
 /* #EXTINF:-1 group-title="Jazz" tvg-logo="…",Nombre de la radio */
+/* el valor de NOMBRE="…" antes de la coma del título, o NULL */
+static char *
+extinf_attr(const char *s, const char *end, const char *name)
+{
+    char       *pat = g_strconcat(name, "=\"", NULL);
+    const char *g = strstr(s, pat);
+    char       *r = NULL;
+
+    if (g && g < end) {
+        g += strlen(pat);
+        r = utf8(g, strcspn(g, "\""));
+    }
+    g_free(pat);
+    return r;
+}
+
 static void
-parse_extinf(const char *s, char **title, char **genre)
+parse_extinf(const char *s, char **title, char **genre, char **logo, char **homepage)
 {
     const char *p = s;
     gboolean    quoted = FALSE;
@@ -238,21 +257,16 @@ parse_extinf(const char *s, char **title, char **genre)
             break;
     }
     *title = *p ? utf8(p + 1, -1) : NULL;
-    *genre = NULL;
-    {
-        const char *g = strstr(s, "group-title=\"");
-        if (g && g < p) {
-            g += 13;
-            *genre = utf8(g, strcspn(g, "\""));
-        }
-    }
+    *genre = extinf_attr(s, p, "group-title");
+    *logo = extinf_attr(s, p, "tvg-logo");
+    *homepage = extinf_attr(s, p, "homepage");
 }
 
 static void
 parse_m3u(Playlist *pl, const char *data, gsize len, const char *base)
 {
     char **lines = g_strsplit(data, "\n", -1);
-    char  *title = NULL, *genre = NULL;
+    char  *title = NULL, *genre = NULL, *logo = NULL, *homepage = NULL;
     int    i;
 
     for (i = 0; lines[i]; i++) {
@@ -262,19 +276,31 @@ parse_m3u(Playlist *pl, const char *data, gsize len, const char *base)
         if (g_ascii_strncasecmp(l, "#EXTINF:", 8) == 0) {
             g_free(title);
             g_free(genre);
-            parse_extinf(l + 8, &title, &genre);
+            g_free(logo);
+            g_free(homepage);
+            parse_extinf(l + 8, &title, &genre, &logo, &homepage);
         } else if (g_ascii_strncasecmp(l, "#EXT-X-", 7) == 0) {
             pl->hls = TRUE;
         } else if (g_ascii_strncasecmp(l, "#PLAYLIST:", 10) == 0) {
             g_free(pl->title);
             pl->title = utf8(l + 10, -1);
         } else if (l[0] != '#') {
-            add(pl, l, base, title, genre);
-            title = genre = NULL;
+            PlEntry *e = add(pl, l, base, title, genre);
+            if (e) {
+                e->logo = logo ? playlist_resolve(logo, base) : NULL;
+                e->homepage = homepage;
+                g_free(logo);
+            } else {
+                g_free(logo);
+                g_free(homepage);
+            }
+            title = genre = logo = homepage = NULL;
         }
     }
     g_free(title);
     g_free(genre);
+    g_free(logo);
+    g_free(homepage);
     g_strfreev(lines);
 }
 

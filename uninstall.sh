@@ -17,7 +17,7 @@ cd "$(dirname "$0")"
 APP=batradio
 NAME=BatRadio
 USER_DIRS="${XDG_CONFIG_HOME:-$HOME/.config}/batradio ${XDG_CACHE_HOME:-$HOME/.cache}/batradio"
-PURGE_NOTE="(se borran las preferencias y tu lista de radios)"
+PURGE_NOTE="(se borran las preferencias, tu lista de radios y los íconos; las grabaciones no se tocan)"
 # ------------------------------------------------------------------------
 
 PREFIX=

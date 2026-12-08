@@ -102,6 +102,8 @@ fill(GtkTreeStore *st, GtkWidget *menubar)
     row(st, &sec, _("Listen to a station of the list"), _("Double click, Enter"));
     row(st, &sec, _("Look for a station in the list"), _("Type its name"));
     row(st, &sec, _("Add a station"), _("Drag its address or a .m3u / .pls file to the window"));
+    row(st, &sec, _("Choose an icon for a station"), _("Right click on it"));
+    row(st, &sec, _("Back an equalizer band to 0"), _("Double click on it"));
 }
 
 static GtkWidget *open_win;
