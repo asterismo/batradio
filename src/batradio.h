@@ -14,7 +14,7 @@
 #define BAT_NAME    "BatRadio"
 #define BAT_APP     "batradio"
 #ifndef BAT_VERSION
-#define BAT_VERSION "0.2.1"
+#define BAT_VERSION "0.3.0"
 #endif
 #define BAT_USER_AGENT BAT_NAME "/" BAT_VERSION
 
@@ -182,6 +182,7 @@ void       logos_want(const char *uri, const char *logo_url, const char *homepag
 gboolean   logos_set_custom(const char *uri, const char *file, GError **err);
 void       logos_remove_custom(const char *uri);
 gboolean   logos_has_custom(const char *uri);
+void       logos_rename(const char *old_uri, const char *new_uri);
 
 /* ---- ventana (window.c) y atajos (shortcuts.c) ---------------------- */
 

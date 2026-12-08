@@ -47,14 +47,15 @@ igual.
 
 ## Estado
 
-**Versión 0.2.1: etapas 1 y 2 de 6, e importar y exportar la lista.** Escuchar (la lista con radios de
+**Versión 0.3.0: etapas 1 a 3 de 6.** Escuchar (la lista con radios de
 ejemplo, el tema que suena, las listas `.m3u`/`.pls`/`.xspf`, la
-reconexión automática) y el equipo de audio: las dos disposiciones, las
-barritas, el ecualizador, grabar y los íconos de las radios. Editar la
-lista, el buscador de Radio Browser, el historial y la bandeja del sistema
-vienen en las etapas siguientes (ver [Plan](#plan)).
+reconexión automática), el equipo de audio (las dos disposiciones, las
+barritas, el ecualizador, grabar y los íconos de las radios) y la lista
+(editar, ordenar, estilos, buscar, importar y exportar). El buscador de
+Radio Browser, el historial y la bandeja del sistema vienen en las etapas
+siguientes (ver [Plan](#plan)).
 
-## Qué hace (versión 0.2.1)
+## Qué hace (versión 0.3.0)
 
 - **Dos disposiciones** (*Ver → Disposición*):
   - **Horizontal**, la que viene: a la izquierda el equipo de audio (la
@@ -122,6 +123,20 @@ vienen en las etapas siguientes (ver [Plan](#plan)).
   viene puesta), y si se quiere el nombre y el estilo. Si el nombre queda
   vacío, se usa el que da la radio. También sirve una `.pls`, `.m3u` o
   `.xspf` de la página de la radio.
+- **Editar una radio** (*F2*, o clic derecho → *Editar la radio…*): el
+  nombre, la dirección, el estilo, la página web y el ícono (uno propio, o
+  volver al de la radio). Si se cambia la dirección de la que suena, se
+  vuelve a conectar.
+- **Los estilos, como carpetas**: arriba de la lista, *Todos los estilos
+  (32)*, *Jazz (3)*, *Uruguay (2)*… muestra solo las radios de uno.
+  *Lista → Cambiar el nombre del estilo…* lo cambia en todas sus radios.
+- **Buscar** (*Ctrl+F*): el cuadro de al lado deja solo las radios cuyo
+  nombre o estilo tiene lo que se escribe; *↓* o *Enter* pasan a la lista
+  y *Esc* lo borra.
+- **Ordenar**: **arrastrando** cada radio a su lugar (con todos los
+  estilos a la vista), con *Alt+↑* / *Alt+↓*, o todo junto con *Lista →
+  Ordenar por nombre* u *Ordenar por estilo*. El orden se guarda; la radio
+  que suena sigue marcada.
 - **Importar una lista** (*Ctrl+O*, *Radio → Importar una lista…*): uno o
   varios `.m3u`, `.pls` o `.xspf`. Pregunta si **agregar** las radios a tu
   lista (las que ya están no se repiten) o **reemplazarla** (la de antes
@@ -239,7 +254,7 @@ Eso usa `slackbuild/build-all.sh`, que arma el `.tgz` de BatRadio con
 `slackbuild/batradio.SlackBuild` y lo instala con `upgradepkg`. Los
 paquetes quedan en `/tmp`. El SlackBuild detecta solo si la máquina es
 i586/i686 (32 bits) o x86_64, y también sirve suelto, al estilo
-SlackBuilds.org, con `batradio-0.2.1.tar.gz` en `slackbuild/`.
+SlackBuilds.org, con `batradio-0.3.0.tar.gz` en `slackbuild/`.
 
 ## Desinstalar
 
@@ -297,7 +312,8 @@ y los `.po`.
 | `Ctrl+R` | Grabar | `Ctrl+E` | Ecualizador |
 | `Ctrl+Alt+1` / `Ctrl+Alt+2` | Horizontal / vertical | `Ctrl+Alt+S` | Espectro (las barritas) |
 | `Ctrl+L` | Agregar una radio | `Ctrl+O` | Importar una lista |
-| `Mayús+Ctrl+S` | Exportar la lista | | |
+| `Mayús+Ctrl+S` | Exportar la lista | `F2` | Editar la radio |
+| `Alt+↑` / `Alt+↓` | Subir / bajar la radio (o arrastrarla) | `Ctrl+F` | Buscar en la lista |
 | `Supr` | Quitar de la lista | `Ctrl+C` | Copiar el título del tema |
 | `Ctrl+Alt+H` | Barra de herramientas compacta | `F1` | Atajos de teclado |
 | `Ctrl+Q` | Salir | | |
@@ -320,8 +336,9 @@ batradio misradios.m3u                       # agrega las radios de la lista
 2. ~~**El equipo de audio**: dos disposiciones (horizontal y vertical), las
    barritas, el ecualizador gráfico, grabar sin recodificar, los íconos de
    las radios y un ícono propio para cada una~~ ✔
-3. **La lista**: ~~importar y exportar (`.m3u`, `.pls`, `.xspf`; agregar o
-   reemplazar)~~ ✔; editar, ordenar (arrastrando), carpetas o estilos
+3. ~~**La lista**: editar, ordenar (arrastrando, con el teclado o todo
+   junto), los estilos como carpetas, buscar, importar y exportar
+   (`.m3u`, `.pls`, `.xspf`; agregar o reemplazar)~~ ✔
 4. **Buscador de Radio Browser** (radio-browser.info): por nombre, país
    (Uruguay primero si el idioma es `es_UY`), idioma y estilo; **agregar a
    la lista con un clic**, con su ícono
