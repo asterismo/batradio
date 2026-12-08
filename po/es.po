@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: batradio 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/batradio/issues\n"
-"POT-Creation-Date: 2026-12-08 16:05-0300\n"
+"POT-Creation-Date: 2026-12-08 17:03-0300\n"
 "PO-Revision-Date: 2026-12-08 15:08-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: Spanish\n"
@@ -22,16 +22,13 @@ msgid ""
 "Usage: %s [ADDRESS | FILE.m3u | FILE.pls | FILE.xspf ...]\n"
 "\n"
 "Adds each station to the list and plays the last one.\n"
-msgstr ""
-"Uso: %s [DIRECCIÓN | ARCHIVO.m3u | ARCHIVO.pls | ARCHIVO.xspf ...]\n"
-"\n"
-"Agrega cada radio a la lista y pone la última.\n"
+msgstr "Uso: %s [DIRECCIÓN | ARCHIVO.m3u | ARCHIVO.pls | ARCHIVO.xspf ...]\n\nAgrega cada radio a la lista y pone la última.\n"
 
-#: src/tbstyle.c:240 src/window.c:1220
+#: src/tbstyle.c:240 src/window.c:1421
 msgid "_Compact Toolbar"
 msgstr "Barra de herramientas _compacta"
 
-#: src/tbstyle.c:244 src/window.c:1220
+#: src/tbstyle.c:244 src/window.c:1421
 msgid "Only small icons in the toolbar, without the names"
 msgstr "Solo íconos chicos en la barra de herramientas, sin los nombres"
 
@@ -107,7 +104,7 @@ msgstr "%s · grabando"
 msgid "_Stop"
 msgstr "_Parar"
 
-#: src/window.c:365 src/window.c:1201
+#: src/window.c:365 src/window.c:1402
 msgid "_Play"
 msgstr "_Escuchar"
 
@@ -171,287 +168,364 @@ msgstr "_Estilo:"
 msgid ""
 "The stream address (http://…) or a .pls, .m3u or .xspf from the station's "
 "page."
-msgstr ""
-"La dirección del sonido (http://…) o un .pls, .m3u o .xspf de la página de "
-"la radio."
+msgstr "La dirección del sonido (http://…) o un .pls, .m3u o .xspf de la página de la radio."
 
-#: src/window.c:809
-msgid "Open a List of Stations"
-msgstr "Abrir una lista de radios"
+#: src/window.c:806
+msgid "M3U list (.m3u): with icons, pages and styles"
+msgstr "Lista M3U (.m3u): con íconos, páginas y estilos"
 
-#: src/window.c:817
+#: src/window.c:807
+msgid "PLS list (.pls): only addresses and names"
+msgstr "Lista PLS (.pls): solo direcciones y nombres"
+
+#: src/window.c:808
+msgid "XSPF list (.xspf): with icons, pages and styles"
+msgstr "Lista XSPF (.xspf): con íconos, páginas y estilos"
+
+#: src/window.c:815
 msgid "Station lists (.m3u, .pls, .xspf)"
 msgstr "Listas de radios (.m3u, .pls, .xspf)"
 
-#: src/window.c:824
+#: src/window.c:831
 msgid "All files"
 msgstr "Todos los archivos"
 
-#: src/window.c:865
+#: src/window.c:850
+#, c-format
+msgid "The file has %u station."
+msgid_plural "The file has %u stations."
+msgstr[0] "El archivo tiene %u radio."
+msgstr[1] "El archivo tiene %u radios."
+
+#: src/window.c:852
+msgid ""
+"Add them to your list (the ones already there are not repeated), or replace "
+"your list with them? If you replace it, the old one is kept in ~/.config/"
+"batradio/radios.m3u.anterior."
+msgstr "¿Agregarlas a tu lista (las que ya están no se repiten) o reemplazar tu lista por estas? Si la reemplazás, la de antes queda guardada en ~/.config/batradio/radios.m3u.anterior."
+
+#: src/window.c:856
+msgid "_Replace My List"
+msgstr "_Reemplazar mi lista"
+
+#: src/window.c:857
+msgid "_Add to My List"
+msgstr "_Agregar a mi lista"
+
+#: src/window.c:948
+#, c-format
+msgid "%u station imported (%u were already in the list)."
+msgid_plural "%u stations imported (%u were already in the list)."
+msgstr[0] "Se importó %u radio (%u ya estaban en la lista)."
+msgstr[1] "Se importaron %u radios (%u ya estaban en la lista)."
+
+#: src/window.c:952
+#, c-format
+msgid "%u station imported."
+msgid_plural "%u stations imported."
+msgstr[0] "Se importó %u radio."
+msgstr[1] "Se importaron %u radios."
+
+#: src/window.c:969
+msgid "Import a List of Stations"
+msgstr "Importar una lista de radios"
+
+#: src/window.c:996
+msgid "The list is empty: there is nothing to export."
+msgstr "La lista está vacía: no hay nada para exportar."
+
+#: src/window.c:999
+msgid "Export the List of Stations"
+msgstr "Exportar la lista de radios"
+
+#: src/window.c:1006
+msgid "radios.m3u"
+msgstr "radios.m3u"
+
+#: src/window.c:1027
+#, c-format
+msgid "%d station exported to %s."
+msgid_plural "%d stations exported to %s."
+msgstr[0] "Se exportó %d radio a %s."
+msgstr[1] "Se exportaron %d radios a %s."
+
+#: src/window.c:1065
 #, c-format
 msgid "%.0f kB"
 msgstr "%.0f kB"
 
-#: src/window.c:866
+#: src/window.c:1066
 #, c-format
 msgid "%.1f MB"
 msgstr "%.1f MB"
 
-#: src/window.c:901 src/window.c:910 src/window.c:1424
+#: src/window.c:1101 src/window.c:1110 src/window.c:1626
 msgid "Not recording"
 msgstr "Sin grabar"
 
-#: src/window.c:904
+#: src/window.c:1104
 #, c-format
 msgid "Saved: %s"
 msgstr "Guardado: %s"
 
-#: src/window.c:961
+#: src/window.c:1161
 msgid "Put on a station first: what is playing gets recorded."
 msgstr "Primero poné una radio: se graba lo que está sonando."
 
-#: src/window.c:1048
+#: src/window.c:1248
 #, c-format
 msgid "Icon for «%s»"
 msgstr "Ícono para «%s»"
 
-#: src/window.c:1054
+#: src/window.c:1254
 msgid "Images"
 msgstr "Imágenes"
 
-#: src/window.c:1170
+#: src/window.c:1370
 msgid "License: GNU GPL version 3 or later"
 msgstr "Licencia: GNU GPL versión 3 o posterior"
 
-#: src/window.c:1178
+#: src/window.c:1378
 msgid ""
 "The bat lives by listening.\n"
 "A lightweight internet radio player in GTK2."
-msgstr ""
-"El murciélago vive de escuchar.\n"
-"Reproductor de radio por internet liviano, en GTK2."
+msgstr "El murciélago vive de escuchar.\nReproductor de radio por internet liviano, en GTK2."
 
-#: src/window.c:1190
+#: src/window.c:1390
 msgid "_Radio"
 msgstr "_Radio"
 
-#: src/window.c:1191
+#: src/window.c:1391
 msgid "_Playback"
 msgstr "Re_producción"
 
-#: src/window.c:1192
+#: src/window.c:1392
 msgid "_View"
 msgstr "_Ver"
 
-#: src/window.c:1193
+#: src/window.c:1393
 msgid "_Help"
 msgstr "A_yuda"
 
-#: src/window.c:1195
+#: src/window.c:1395
 msgid "_Add a Station…"
 msgstr "_Agregar una radio…"
 
-#: src/window.c:1195
+#: src/window.c:1395
 msgid "Add a station by its address and listen to it"
 msgstr "Agregar una radio por su dirección y escucharla"
 
-#: src/window.c:1196
-msgid "_Open…"
-msgstr "_Abrir…"
+#: src/window.c:1396
+msgid "_Import a List…"
+msgstr "_Importar una lista…"
 
-#: src/window.c:1196
-msgid "Add the stations of a .m3u, .pls or .xspf file"
-msgstr "Agregar las radios de un archivo .m3u, .pls o .xspf"
+#: src/window.c:1396
+msgid ""
+"Add the stations of a .m3u, .pls or .xspf file, or replace your list with "
+"them"
+msgstr "Agregar las radios de un .m3u, .pls o .xspf, o reemplazar tu lista por ellas"
 
-#: src/window.c:1197
+#: src/window.c:1397
+msgid "_Export the List…"
+msgstr "_Exportar la lista…"
+
+#: src/window.c:1397
+msgid "Save your list of stations as .m3u, .pls or .xspf"
+msgstr "Guardar tu lista de radios como .m3u, .pls o .xspf"
+
+#: src/window.c:1398
 msgid "Copy the A_ddress"
 msgstr "Copiar la _dirección"
 
-#: src/window.c:1197
+#: src/window.c:1398
 msgid "Copy the address of the chosen station"
 msgstr "Copiar la dirección de la radio elegida"
 
-#: src/window.c:1198
+#: src/window.c:1399
 msgid "_Remove from the List"
 msgstr "_Quitar de la lista"
 
-#: src/window.c:1198
+#: src/window.c:1399
 msgid "Remove the chosen station from the list"
 msgstr "Quitar de la lista la radio elegida"
 
-#: src/window.c:1199
+#: src/window.c:1400
 msgid "_Quit"
 msgstr "_Salir"
 
-#: src/window.c:1202
+#: src/window.c:1403
 msgid "_Reconnect"
 msgstr "_Volver a conectar"
 
-#: src/window.c:1202
+#: src/window.c:1403
 msgid "Connect to the station again"
 msgstr "Conectar de nuevo con la radio"
 
-#: src/window.c:1203
+#: src/window.c:1404
 msgid "Pre_vious Station"
 msgstr "Radio _anterior"
 
-#: src/window.c:1203
+#: src/window.c:1404
 msgid "Listen to the previous station of the list"
 msgstr "Escuchar la radio anterior de la lista"
 
-#: src/window.c:1204
+#: src/window.c:1405
 msgid "Ne_xt Station"
 msgstr "Radio _siguiente"
 
-#: src/window.c:1204
+#: src/window.c:1405
 msgid "Listen to the next station of the list"
 msgstr "Escuchar la radio siguiente de la lista"
 
-#: src/window.c:1205
+#: src/window.c:1406
 msgid "_Louder"
 msgstr "_Más fuerte"
 
-#: src/window.c:1206
+#: src/window.c:1407
 msgid "_Softer"
 msgstr "Más _bajo"
 
-#: src/window.c:1207
+#: src/window.c:1408
 msgid "_Copy the Song Title"
 msgstr "_Copiar el título del tema"
 
-#: src/window.c:1207
+#: src/window.c:1408
 msgid "Copy what is playing, to look it up"
 msgstr "Copiar lo que suena, para buscarlo"
 
-#: src/window.c:1209
+#: src/window.c:1410
 msgid "Open the Recordings _Folder"
 msgstr "Abrir la _carpeta de grabaciones"
 
-#: src/window.c:1209
+#: src/window.c:1410
 msgid "Where the recordings are saved"
 msgstr "Donde quedan las grabaciones"
 
-#: src/window.c:1210
+#: src/window.c:1411
 msgid "Choose an _Icon…"
 msgstr "Elegir un _ícono…"
 
-#: src/window.c:1210
+#: src/window.c:1411
 msgid "An image of yours for this station"
 msgstr "Una imagen tuya para esta radio"
 
-#: src/window.c:1211
+#: src/window.c:1412
 msgid "Remove My Icon"
 msgstr "Quitar mi ícono"
 
-#: src/window.c:1211
+#: src/window.c:1412
 msgid "Back to the station's own icon, if it has one"
 msgstr "Volver al ícono de la radio, si tiene"
 
-#: src/window.c:1212
+#: src/window.c:1413
 msgid "_Layout"
 msgstr "_Disposición"
 
-#: src/window.c:1214
+#: src/window.c:1415
 msgid "_Keyboard Shortcuts"
 msgstr "_Atajos de teclado"
 
-#: src/window.c:1215
+#: src/window.c:1416
 msgid "_About"
 msgstr "Acerca _de"
 
-#: src/window.c:1219
+#: src/window.c:1420
 msgid "_Mute"
 msgstr "_Silencio"
 
-#: src/window.c:1219
+#: src/window.c:1420
 msgid "No sound (the radio keeps playing)"
 msgstr "Sin sonido (la radio sigue sonando)"
 
-#: src/window.c:1221 src/window.c:1416
+#: src/window.c:1422 src/window.c:1618
 msgid "_Record"
 msgstr "_Grabar"
 
-#: src/window.c:1221
+#: src/window.c:1422
 msgid "Record what is playing to a file, as it arrives"
 msgstr "Grabar lo que suena en un archivo, tal cual llega"
 
-#: src/window.c:1222
+#: src/window.c:1423
 msgid "_Spectrum"
 msgstr "_Espectro"
 
-#: src/window.c:1222
+#: src/window.c:1423
 msgid "The bars that move with the music"
 msgstr "Las barritas que se mueven con la música"
 
-#: src/window.c:1223 src/equalizer.c:148
+#: src/window.c:1424 src/equalizer.c:148
 msgid "_Equalizer"
 msgstr "E_cualizador"
 
-#: src/window.c:1223
+#: src/window.c:1424
 msgid "The 10-band graphic equalizer"
 msgstr "El ecualizador gráfico de 10 bandas"
 
-#: src/window.c:1227
+#: src/window.c:1428
 msgid "_Horizontal (Controls and List Side by Side)"
 msgstr "_Horizontal (los controles y la lista, uno al lado del otro)"
 
-#: src/window.c:1228
+#: src/window.c:1429
 msgid "_Vertical (List Below)"
 msgstr "_Vertical (la lista abajo)"
 
-#: src/window.c:1312
+#: src/window.c:1514
 msgid "Station"
 msgstr "Radio"
 
-#: src/window.c:1330
+#: src/window.c:1532
 msgid "Style"
 msgstr "Estilo"
 
-#: src/window.c:1398
+#: src/window.c:1600
 msgid "Volume (+ and -, Ctrl+Up and Ctrl+Down)"
 msgstr "Volumen (+ y -, Ctrl+↑ y Ctrl+↓)"
 
-#: src/window.c:1418
+#: src/window.c:1620
 msgid "Record what is playing to a file, as it arrives (Ctrl+R)"
 msgstr "Grabar lo que suena en un archivo, tal cual llega (Ctrl+R)"
 
-#: src/window.c:1423
+#: src/window.c:1625
 msgid "Open the recordings folder"
 msgstr "Abrir la carpeta de grabaciones"
 
-#: src/window.c:1623
+#: src/window.c:1825
 msgid "Previous"
 msgstr "Anterior"
 
-#: src/window.c:1624
+#: src/window.c:1826
 msgid "Next"
 msgstr "Siguiente"
 
-#: src/window.c:1625
+#: src/window.c:1827
 msgid "Add"
 msgstr "Agregar"
 
-#: src/window.c:1626
-msgid "Open"
-msgstr "Abrir"
+#: src/window.c:1828
+msgid "Import"
+msgstr "Importar"
 
-#: src/window.c:1627
+#: src/window.c:1829
+msgid "Export"
+msgstr "Exportar"
+
+#: src/window.c:1830
 msgid "Remove"
 msgstr "Quitar"
 
-#: src/window.c:1628
+#: src/window.c:1831
 msgid "Copy Title"
 msgstr "Copiar título"
 
-#: src/window.c:1629
+#: src/window.c:1832
 msgid "Mute"
 msgstr "Silencio"
 
-#: src/window.c:1630
+#: src/window.c:1833
 msgid "Record"
 msgstr "Grabar"
 
-#: src/window.c:1670
+#: src/window.c:1873
 msgid "Format and quality of the sound"
 msgstr "Formato y calidad del sonido"
 
@@ -462,36 +536,29 @@ msgstr "gst-plugins-libav (Slackware) o gstreamer1.0-libav (Debian, Ubuntu)"
 #: src/player.c:226
 msgid ""
 "gst-plugins-good (Slackware) or gstreamer1.0-plugins-good (Debian, Ubuntu)"
-msgstr ""
-"gst-plugins-good (Slackware) o gstreamer1.0-plugins-good (Debian, Ubuntu)"
+msgstr "gst-plugins-good (Slackware) o gstreamer1.0-plugins-good (Debian, Ubuntu)"
 
 #: src/player.c:228
 msgid ""
 "gst-plugins-bad-free (Slackware) or gstreamer1.0-plugins-bad (Debian, Ubuntu)"
-msgstr ""
-"gst-plugins-bad-free (Slackware) o gstreamer1.0-plugins-bad (Debian, Ubuntu)"
+msgstr "gst-plugins-bad-free (Slackware) o gstreamer1.0-plugins-bad (Debian, Ubuntu)"
 
 #: src/player.c:230
 msgid ""
 "gst-plugins-good and glib-networking (Slackware) or gstreamer1.0-plugins-"
 "good and glib-networking (Debian, Ubuntu)"
-msgstr ""
-"gst-plugins-good y glib-networking (Slackware) o gstreamer1.0-plugins-good y "
-"glib-networking (Debian, Ubuntu)"
+msgstr "gst-plugins-good y glib-networking (Slackware) o gstreamer1.0-plugins-good y glib-networking (Debian, Ubuntu)"
 
 #: src/player.c:233
 msgid ""
 "gst-plugins-base (Slackware) or gstreamer1.0-plugins-base (Debian, Ubuntu)"
-msgstr ""
-"gst-plugins-base (Slackware) o gstreamer1.0-plugins-base (Debian, Ubuntu)"
+msgstr "gst-plugins-base (Slackware) o gstreamer1.0-plugins-base (Debian, Ubuntu)"
 
 #: src/player.c:235
 msgid ""
 "gst-plugins-good, gst-plugins-bad-free and gst-plugins-libav (Slackware), or "
 "gstreamer1.0-plugins-good, -bad and -libav (Debian, Ubuntu)"
-msgstr ""
-"gst-plugins-good, gst-plugins-bad-free y gst-plugins-libav (Slackware), o "
-"gstreamer1.0-plugins-good, -bad y -libav (Debian, Ubuntu)"
+msgstr "gst-plugins-good, gst-plugins-bad-free y gst-plugins-libav (Slackware), o gstreamer1.0-plugins-good, -bad y -libav (Debian, Ubuntu)"
 
 #. TRANSLATORS: %s: lo que falta («AAC decoder»); %s: los paquetes
 #: src/player.c:238
@@ -674,3 +741,9 @@ msgstr "La grabación se cortó: %s"
 #: src/record.c:204
 msgid "Only internet stations can be recorded."
 msgstr "Solo se pueden grabar radios de internet."
+
+#~ msgid "_Open…"
+#~ msgstr "_Abrir…"
+
+#~ msgid "Open"
+#~ msgstr "Abrir"

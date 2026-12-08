@@ -6,7 +6,7 @@
 # (la de Slackware 15.0). Ver README.md, o usar ./install.sh, que hace todo.
 
 APP      = batradio
-VERSION  = 0.2.0
+VERSION  = 0.2.1
 
 PREFIX  ?= /usr/local
 BINDIR  ?= $(PREFIX)/bin

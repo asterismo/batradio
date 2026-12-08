@@ -47,14 +47,14 @@ igual.
 
 ## Estado
 
-**Versión 0.2.0: etapas 1 y 2 de 6.** Escuchar (la lista con radios de
+**Versión 0.2.1: etapas 1 y 2 de 6, e importar y exportar la lista.** Escuchar (la lista con radios de
 ejemplo, el tema que suena, las listas `.m3u`/`.pls`/`.xspf`, la
 reconexión automática) y el equipo de audio: las dos disposiciones, las
 barritas, el ecualizador, grabar y los íconos de las radios. Editar la
 lista, el buscador de Radio Browser, el historial y la bandeja del sistema
 vienen en las etapas siguientes (ver [Plan](#plan)).
 
-## Qué hace (versión 0.2.0)
+## Qué hace (versión 0.2.1)
 
 - **Dos disposiciones** (*Ver → Disposición*):
   - **Horizontal**, la que viene: a la izquierda el equipo de audio (la
@@ -122,9 +122,22 @@ vienen en las etapas siguientes (ver [Plan](#plan)).
   viene puesta), y si se quiere el nombre y el estilo. Si el nombre queda
   vacío, se usa el que da la radio. También sirve una `.pls`, `.m3u` o
   `.xspf` de la página de la radio.
-- **Abrir** (*Ctrl+O*) un `.m3u`, `.pls` o `.xspf`: si trae varias radios,
-  se agregan todas, con su estilo (el `group-title` de las `.m3u`); si es
-  de una sola radio, se agrega esa.
+- **Importar una lista** (*Ctrl+O*, *Radio → Importar una lista…*): uno o
+  varios `.m3u`, `.pls` o `.xspf`. Pregunta si **agregar** las radios a tu
+  lista (las que ya están no se repiten) o **reemplazarla** (la de antes
+  queda guardada en `~/.config/batradio/radios.m3u.anterior`). Se traen el
+  estilo, el ícono y la página, si la lista los tiene. Un `.pls` de una
+  sola radio con varios servidores de repuesto se agrega como una radio.
+- **Exportar la lista** (*Mayús+Ctrl+S*, *Radio → Exportar la lista…*),
+  para pasarla a otra máquina o a otro programa:
+  - **`.m3u`**: con el estilo (`group-title`), el ícono (`tvg-logo`) y la
+    página (`homepage`); es la que conviene para volver a importarla.
+  - **`.xspf`**: también con todo (`<image>`, `<info>` y el estilo en un
+    `<meta>`).
+  - **`.pls`**: solo las direcciones y los nombres (el formato no tiene
+    más), para reproductores viejos.
+  - El formato sale de la extensión del nombre; si no tiene, del tipo
+    elegido abajo en el diálogo.
 - **Arrastrar** a la ventana un enlace desde el navegador, o un `.m3u` /
   `.pls` desde CrowFiler, lo agrega y lo pone.
 - **Quitar** una radio de la lista (*Supr*, pregunta antes) y **copiar** su
@@ -226,7 +239,7 @@ Eso usa `slackbuild/build-all.sh`, que arma el `.tgz` de BatRadio con
 `slackbuild/batradio.SlackBuild` y lo instala con `upgradepkg`. Los
 paquetes quedan en `/tmp`. El SlackBuild detecta solo si la máquina es
 i586/i686 (32 bits) o x86_64, y también sirve suelto, al estilo
-SlackBuilds.org, con `batradio-0.2.0.tar.gz` en `slackbuild/`.
+SlackBuilds.org, con `batradio-0.2.1.tar.gz` en `slackbuild/`.
 
 ## Desinstalar
 
@@ -283,7 +296,8 @@ y los `.po`.
 | `+` / `-`, `Ctrl+↑` / `Ctrl+↓` | Más fuerte / más bajo | Rueda del mouse | Volumen (arriba) |
 | `Ctrl+R` | Grabar | `Ctrl+E` | Ecualizador |
 | `Ctrl+Alt+1` / `Ctrl+Alt+2` | Horizontal / vertical | `Ctrl+Alt+S` | Espectro (las barritas) |
-| `Ctrl+L` | Agregar una radio | `Ctrl+O` | Abrir una lista |
+| `Ctrl+L` | Agregar una radio | `Ctrl+O` | Importar una lista |
+| `Mayús+Ctrl+S` | Exportar la lista | | |
 | `Supr` | Quitar de la lista | `Ctrl+C` | Copiar el título del tema |
 | `Ctrl+Alt+H` | Barra de herramientas compacta | `F1` | Atajos de teclado |
 | `Ctrl+Q` | Salir | | |
@@ -306,8 +320,8 @@ batradio misradios.m3u                       # agrega las radios de la lista
 2. ~~**El equipo de audio**: dos disposiciones (horizontal y vertical), las
    barritas, el ecualizador gráfico, grabar sin recodificar, los íconos de
    las radios y un ícono propio para cada una~~ ✔
-3. **La lista**: editar, ordenar (arrastrando), carpetas o estilos,
-   importar y exportar `.m3u`
+3. **La lista**: ~~importar y exportar (`.m3u`, `.pls`, `.xspf`; agregar o
+   reemplazar)~~ ✔; editar, ordenar (arrastrando), carpetas o estilos
 4. **Buscador de Radio Browser** (radio-browser.info): por nombre, país
    (Uruguay primero si el idioma es `es_UY`), idioma y estilo; **agregar a
    la lista con un clic**, con su ícono

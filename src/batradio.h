@@ -14,7 +14,7 @@
 #define BAT_NAME    "BatRadio"
 #define BAT_APP     "batradio"
 #ifndef BAT_VERSION
-#define BAT_VERSION "0.2.0"
+#define BAT_VERSION "0.2.1"
 #endif
 #define BAT_USER_AGENT BAT_NAME "/" BAT_VERSION
 
@@ -124,6 +124,8 @@ enum {
 
 GtkListStore *stations_load(void);
 gboolean      stations_save(GtkListStore *store);
+gboolean      stations_export(GtkListStore *store, const char *path, PlKind kind, GError **err);
+void          stations_backup(void);   /* radios.m3u → radios.m3u.anterior */
 void          stations_append(GtkListStore *store, GtkTreeIter *it, const char *name,
                               const char *genre, const char *uri, gboolean autoname);
 void          stations_append_entry(GtkListStore *store, GtkTreeIter *it, PlEntry *e);

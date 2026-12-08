@@ -527,7 +527,7 @@ bat_open(const char *location, gboolean play)
         char    *base = g_path_get_basename(path), *dot = strrchr(base, '.');
         if (dot && dot != base)
             *dot = '\0';
-        add_station_full(e->uri, pl->title ? pl->title : e->title ? e->title : base, e->genre,
+        add_station_full(e->uri, e->title ? e->title : pl->title ? pl->title : base, e->genre,
                          e->logo, e->homepage, play);
         g_free(base);
     } else {
@@ -800,40 +800,240 @@ a_add_url(GtkAction *a, gpointer data)
 }
 
 static void
-a_open(GtkAction *a, gpointer data)
+add_list_filters(GtkWidget *d, gboolean save)
 {
-    GtkWidget     *d;
+    static const struct { const char *name; const char *pat[3]; } kinds[] = {
+        { N_("M3U list (.m3u): with icons, pages and styles"), { "*.[mM]3[uU]", "*.[mM]3[uU]8", NULL } },
+        { N_("PLS list (.pls): only addresses and names"),     { "*.[pP][lL][sS]", NULL } },
+        { N_("XSPF list (.xspf): with icons, pages and styles"), { "*.[xX][sS][pP][fF]", NULL } },
+    };
     GtkFileFilter *f;
-    GSList        *files, *l;
+    int            i, k;
 
-    d = gtk_file_chooser_dialog_new(_("Open a List of Stations"), GTK_WINDOW(W.win),
+    if (!save) {
+        f = gtk_file_filter_new();
+        gtk_file_filter_set_name(f, _("Station lists (.m3u, .pls, .xspf)"));
+        for (i = 0; i < 3; i++)
+            for (k = 0; kinds[i].pat[k]; k++)
+                gtk_file_filter_add_pattern(f, kinds[i].pat[k]);
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    }
+    for (i = 0; i < 3; i++) {
+        f = gtk_file_filter_new();
+        gtk_file_filter_set_name(f, _(kinds[i].name));
+        for (k = 0; kinds[i].pat[k]; k++)
+            gtk_file_filter_add_pattern(f, kinds[i].pat[k]);
+        g_object_set_data(G_OBJECT(f), "kind", GINT_TO_POINTER(i == 0 ? PL_M3U : i == 1 ? PL_PLS : PL_XSPF));
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    }
+    if (!save) {
+        f = gtk_file_filter_new();
+        gtk_file_filter_set_name(f, _("All files"));
+        gtk_file_filter_add_pattern(f, "*");
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    }
+}
+
+/* ¿Agregar las radios a la lista o reemplazarla? */
+enum { IMPORT_CANCEL, IMPORT_ADD, IMPORT_REPLACE };
+
+static int
+ask_add_or_replace(guint n)
+{
+    GtkWidget *d;
+    int        r;
+
+    if (!gtk_tree_model_iter_n_children(GTK_TREE_MODEL(W.store), NULL))
+        return IMPORT_ADD;
+    d = gtk_message_dialog_new(GTK_WINDOW(W.win), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
+                               GTK_BUTTONS_NONE,
+                               ngettext("The file has %u station.", "The file has %u stations.", n), n);
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+        _("Add them to your list (the ones already there are not repeated), or replace "
+          "your list with them? If you replace it, the old one is kept in "
+          "~/.config/batradio/radios.m3u.anterior."));
+    gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, IMPORT_CANCEL,
+                           _("_Replace My List"), IMPORT_REPLACE,
+                           _("_Add to My List"), IMPORT_ADD, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), IMPORT_ADD);
+    r = gtk_dialog_run(GTK_DIALOG(d));
+    gtk_widget_destroy(d);
+    return r < 0 ? IMPORT_CANCEL : r;
+}
+
+/* Importar las radios de varias listas: todas juntas, sin repetir */
+static void
+import_files(GSList *files)
+{
+    GPtrArray *entries = g_ptr_array_new();   /* PlEntry*, de las listas */
+    GSList    *lists = NULL, *others = NULL, *l;
+    guint      i, added = 0, already = 0;
+    int        how;
+    char      *cur = NULL, *msg;
+    GtkTreeIter it, first;
+    gboolean   have_first = FALSE;
+
+    for (l = files; l; l = l->next) {
+        Playlist *pl = playlist_load_file(l->data, NULL);   /* por la extensión o el contenido */
+        if (pl && !pl->hls && pl->entries->len) {
+            lists = g_slist_prepend(lists, pl);
+            for (i = 0; i < pl->entries->len; i++)
+                g_ptr_array_add(entries, pl->entries->pdata[i]);
+        } else {
+            playlist_free(pl);
+            others = g_slist_append(others, l->data);   /* un archivo de sonido, un .m3u8 */
+        }
+    }
+    /* una sola lista de una sola radio (con servidores de repuesto): como siempre */
+    if (lists && !lists->next && !others) {
+        Playlist *pl = lists->data;
+        gboolean  many = FALSE;
+        GHashTable *t = g_hash_table_new(g_str_hash, g_str_equal);
+        for (i = 0; i < pl->entries->len; i++) {
+            PlEntry *e = pl->entries->pdata[i];
+            if (e->title)
+                g_hash_table_add(t, e->title);
+        }
+        many = pl->entries->len > 1 && g_hash_table_size(t) > 1;
+        g_hash_table_destroy(t);
+        if (!many) {
+            bat_open(files->data, TRUE);
+            goto out;
+        }
+    }
+    for (l = others; l; l = l->next)
+        bat_open(l->data, l->next == NULL && !entries->len);
+    if (!entries->len)
+        goto out;
+
+    how = ask_add_or_replace(entries->len);
+    if (how == IMPORT_CANCEL)
+        goto out;
+    if (how == IMPORT_REPLACE) {
+        if (current_iter(&it))
+            gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_URI, &cur, -1);
+        stations_backup();
+        set_current(NULL);
+        gtk_list_store_clear(W.store);
+    }
+    for (i = 0; i < entries->len; i++) {
+        PlEntry *e = entries->pdata[i];
+        if (stations_find(W.store, e->uri, &it)) {
+            already++;
+        } else {
+            stations_append_entry(W.store, &it, e);
+            want_logo(&it, FALSE);
+            added++;
+        }
+        if (!have_first) {
+            first = it;
+            have_first = TRUE;
+        }
+    }
+    stations_save(W.store);
+    if (how == IMPORT_REPLACE) {
+        /* la que sonaba sigue siendo la actual, si está en la lista nueva */
+        if (cur && stations_find(W.store, cur, &it)) {
+            set_current(&it);
+            select_iter(&it);
+        } else {
+            player_open(W.player, NULL);
+            if (have_first)
+                select_iter(&first);
+        }
+    } else if (have_first) {
+        select_iter(&first);
+    }
+    if (already)
+        msg = g_strdup_printf(ngettext("%u station imported (%u were already in the list).",
+                                       "%u stations imported (%u were already in the list).", added),
+                              added, already);
+    else
+        msg = g_strdup_printf(ngettext("%u station imported.", "%u stations imported.", added), added);
+    update_all();   /* antes del aviso: si no hay nada sonando, lo escondería */
+    show_info(GTK_MESSAGE_INFO, msg);
+    g_free(msg);
+out:
+    g_free(cur);
+    g_ptr_array_free(entries, TRUE);
+    g_slist_free_full(lists, (GDestroyNotify)playlist_free);
+    g_slist_free(others);
+}
+
+static void
+a_import(GtkAction *a, gpointer data)
+{
+    GtkWidget *d;
+    GSList    *files;
+
+    d = gtk_file_chooser_dialog_new(_("Import a List of Stations"), GTK_WINDOW(W.win),
                                     GTK_FILE_CHOOSER_ACTION_OPEN,
                                     GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                                     GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(d), TRUE);
     if (prefs.last_dir)
         gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), prefs.last_dir);
-    f = gtk_file_filter_new();
-    gtk_file_filter_set_name(f, _("Station lists (.m3u, .pls, .xspf)"));
-    gtk_file_filter_add_pattern(f, "*.[mM]3[uU]");
-    gtk_file_filter_add_pattern(f, "*.[mM]3[uU]8");
-    gtk_file_filter_add_pattern(f, "*.[pP][lL][sS]");
-    gtk_file_filter_add_pattern(f, "*.[xX][sS][pP][fF]");
-    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
-    f = gtk_file_filter_new();
-    gtk_file_filter_set_name(f, _("All files"));
-    gtk_file_filter_add_pattern(f, "*");
-    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
-
+    add_list_filters(d, FALSE);
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
         g_free(prefs.last_dir);
         prefs.last_dir = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d));
         files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(d));
         gtk_widget_destroy(d);
-        for (l = files; l; l = l->next)
-            bat_open(l->data, l->next == NULL);
+        import_files(files);
         g_slist_free_full(files, g_free);
         return;
+    }
+    gtk_widget_destroy(d);
+}
+
+static void
+a_export(GtkAction *a, gpointer data)
+{
+    GtkWidget *d;
+    int        n = gtk_tree_model_iter_n_children(GTK_TREE_MODEL(W.store), NULL);
+
+    if (!n) {
+        show_info(GTK_MESSAGE_INFO, _("The list is empty: there is nothing to export."));
+        return;
+    }
+    d = gtk_file_chooser_dialog_new(_("Export the List of Stations"), GTK_WINDOW(W.win),
+                                    GTK_FILE_CHOOSER_ACTION_SAVE,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(d), TRUE);
+    gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d),
+                                        prefs.last_dir ? prefs.last_dir : g_get_home_dir());
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(d), _("radios.m3u"));
+    add_list_filters(d, TRUE);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
+        char   *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
+        PlKind  k = playlist_kind_from_name(path);
+        GError *err = NULL;
+
+        if (k == PL_NONE) {   /* sin extensión conocida: la del tipo elegido abajo */
+            GtkFileFilter *f = gtk_file_chooser_get_filter(GTK_FILE_CHOOSER(d));
+            char          *p2;
+            k = f ? GPOINTER_TO_INT(g_object_get_data(G_OBJECT(f), "kind")) : PL_M3U;
+            if (k == PL_NONE)
+                k = PL_M3U;
+            p2 = g_strconcat(path, k == PL_PLS ? ".pls" : k == PL_XSPF ? ".xspf" : ".m3u", NULL);
+            g_free(path);
+            path = p2;
+        }
+        g_free(prefs.last_dir);
+        prefs.last_dir = g_path_get_dirname(path);
+        if (stations_export(W.store, path, k, &err)) {
+            char *base = g_path_get_basename(path);
+            char *msg = g_strdup_printf(ngettext("%d station exported to %s.",
+                                                 "%d stations exported to %s.", n), n, base);
+            show_info(GTK_MESSAGE_INFO, msg);
+            g_free(msg);
+            g_free(base);
+        } else {
+            show_info(GTK_MESSAGE_ERROR, err->message);
+            g_error_free(err);
+        }
+        g_free(path);
     }
     gtk_widget_destroy(d);
 }
@@ -1193,7 +1393,8 @@ static const GtkActionEntry entries[] = {
     { "HelpMenu",  NULL, N_("_Help"), NULL, NULL, NULL },
 
     { "AddUrl",  GTK_STOCK_ADD,    N_("_Add a Station…"), "<control>L", N_("Add a station by its address and listen to it"), G_CALLBACK(a_add_url) },
-    { "Open",    GTK_STOCK_OPEN,   N_("_Open…"), "<control>O", N_("Add the stations of a .m3u, .pls or .xspf file"), G_CALLBACK(a_open) },
+    { "Open",    GTK_STOCK_OPEN,   N_("_Import a List…"), "<control>O", N_("Add the stations of a .m3u, .pls or .xspf file, or replace your list with them"), G_CALLBACK(a_import) },
+    { "Export",  GTK_STOCK_SAVE_AS, N_("_Export the List…"), "<shift><control>S", N_("Save your list of stations as .m3u, .pls or .xspf"), G_CALLBACK(a_export) },
     { "CopyUri", GTK_STOCK_COPY,   N_("Copy the A_ddress"), "", N_("Copy the address of the chosen station"), G_CALLBACK(a_copy_uri) },
     { "Remove",  GTK_STOCK_REMOVE, N_("_Remove from the List"), "Delete", N_("Remove the chosen station from the list"), G_CALLBACK(a_remove) },
     { "Quit",    GTK_STOCK_QUIT,   N_("_Quit"), "<control>Q", NULL, G_CALLBACK(a_quit) },
@@ -1229,13 +1430,14 @@ static const GtkRadioActionEntry layouts[] = {
 };
 
 /* los que van solo en la barra compacta */
-static const char *compact_only[] = { "SepC", "Remove", "CopyTitle", "Reconnect", NULL };
+static const char *compact_only[] = { "Export", "SepC", "Remove", "CopyTitle", "Reconnect", NULL };
 
 static const char *ui_xml =
 "<ui>"
 " <menubar name='Menu'>"
 "  <menu action='RadioMenu'>"
-"   <menuitem action='AddUrl'/><menuitem action='Open'/>"
+"   <menuitem action='AddUrl'/>"
+"   <separator/><menuitem action='Open'/><menuitem action='Export'/>"
 "   <separator/><menuitem action='CopyUri'/><menuitem action='ChooseIcon'/><menuitem action='RemoveIcon'/>"
 "   <menuitem action='Remove'/>"
 "   <separator/><menuitem action='OpenRecordings'/>"
@@ -1257,7 +1459,7 @@ static const char *ui_xml =
 " <toolbar name='Toolbar'>"
 "  <toolitem action='Prev'/><toolitem action='PlayStop'/><toolitem action='Next'/>"
 "  <separator/><toolitem action='Record'/>"
-"  <separator/><toolitem action='AddUrl'/><toolitem action='Open'/>"
+"  <separator/><toolitem action='AddUrl'/><toolitem action='Open'/><toolitem action='Export'/>"
 "  <separator name='SepC'/><toolitem action='Remove'/><toolitem action='CopyTitle'/>"
 "  <toolitem action='Reconnect'/>"
 "  <toolitem action='Mute'/>"
@@ -1623,7 +1825,8 @@ bat_window_new(void)
     g_object_set(act("Prev"), "short-label", _("Previous"), NULL);
     g_object_set(act("Next"), "short-label", _("Next"), NULL);
     g_object_set(act("AddUrl"), "short-label", _("Add"), NULL);
-    g_object_set(act("Open"), "short-label", _("Open"), NULL);
+    g_object_set(act("Open"), "short-label", _("Import"), NULL);
+    g_object_set(act("Export"), "short-label", _("Export"), NULL);
     g_object_set(act("Remove"), "short-label", _("Remove"), NULL);
     g_object_set(act("CopyTitle"), "short-label", _("Copy Title"), NULL);
     g_object_set(act("Mute"), "short-label", _("Mute"), "icon-name", "audio-volume-high", NULL);
