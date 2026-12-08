@@ -344,26 +344,54 @@ parse_pls(Playlist *pl, const char *data, gsize len, const char *base)
 
 /* ---- .xspf ------------------------------------------------------------ */
 
+/* <track><location>, <title>, <image> (el ícono), <info> (la página) y
+ * <meta rel="…#genre"> (el estilo, como lo exporta BatRadio) */
+#define XSPF_GENRE_REL "https://github.com/asterismo/batradio#genre"
+
 typedef struct {
     Playlist   *pl;
     const char *base;
     int         depth_track;   /* > 0 dentro de <track> */
     GString    *text;
-    char       *loc, *title;
+    char       *loc, *title, *image, *info, *genre;
+    gboolean    genre_meta;    /* dentro de <meta rel="…#genre"> */
 } XspfCtx;
+
+static void
+x_clear(XspfCtx *x)
+{
+    g_free(x->loc);
+    g_free(x->title);
+    g_free(x->image);
+    g_free(x->info);
+    g_free(x->genre);
+    x->loc = x->title = x->image = x->info = x->genre = NULL;
+}
 
 static void
 x_start(GMarkupParseContext *c, const char *el, const char **an, const char **av,
         gpointer u, GError **e)
 {
     XspfCtx *x = u;
+    int      i;
+
     if (g_str_equal(el, "track")) {
         x->depth_track++;
-        g_free(x->loc);
-        g_free(x->title);
-        x->loc = x->title = NULL;
+        x_clear(x);
+    } else if (g_str_equal(el, "meta")) {
+        x->genre_meta = FALSE;
+        for (i = 0; an[i]; i++)
+            if (g_str_equal(an[i], "rel") && g_str_equal(av[i], XSPF_GENRE_REL))
+                x->genre_meta = TRUE;
     }
     g_string_truncate(x->text, 0);
+}
+
+static void
+x_set(char **dst, const char *text)
+{
+    g_free(*dst);
+    *dst = utf8(text, -1);
 }
 
 static void
@@ -374,20 +402,29 @@ x_end(GMarkupParseContext *c, const char *el, gpointer u, GError **e)
     if (g_str_equal(el, "location") && x->depth_track && !x->loc) {
         x->loc = g_strdup(g_strstrip(x->text->str));
     } else if (g_str_equal(el, "title")) {
-        if (x->depth_track) {
-            g_free(x->title);
-            x->title = utf8(x->text->str, -1);
-        } else if (!x->pl->title) {
+        if (x->depth_track)
+            x_set(&x->title, x->text->str);
+        else if (!x->pl->title)
             x->pl->title = utf8(x->text->str, -1);
-        }
+    } else if (x->depth_track && g_str_equal(el, "image")) {
+        x_set(&x->image, x->text->str);
+    } else if (x->depth_track && g_str_equal(el, "info")) {
+        x_set(&x->info, x->text->str);
+    } else if (x->depth_track && g_str_equal(el, "meta") && x->genre_meta) {
+        x_set(&x->genre, x->text->str);
+        x->genre_meta = FALSE;
     } else if (g_str_equal(el, "track")) {
         x->depth_track--;
-        if (x->loc)
-            add(x->pl, x->loc, x->base, x->title, NULL);
-        else
-            g_free(x->title);
-        g_free(x->loc);
-        x->loc = x->title = NULL;
+        if (x->loc) {
+            PlEntry *pe = add(x->pl, x->loc, x->base, x->title, x->genre);
+            x->title = x->genre = NULL;
+            if (pe) {
+                pe->logo = x->image ? playlist_resolve(x->image, x->base) : NULL;
+                pe->homepage = x->info;
+                x->info = NULL;
+            }
+        }
+        x_clear(x);
     }
     g_string_truncate(x->text, 0);
 }
@@ -402,14 +439,13 @@ static void
 parse_xspf(Playlist *pl, const char *data, gsize len, const char *base)
 {
     static const GMarkupParser parser = { x_start, x_end, x_text, NULL, NULL };
-    XspfCtx              x = { pl, base, 0, g_string_new(NULL), NULL, NULL };
+    XspfCtx              x = { pl, base, 0, g_string_new(NULL), NULL, NULL, NULL, NULL, NULL, FALSE };
     GMarkupParseContext *c = g_markup_parse_context_new(&parser, 0, &x, NULL);
 
     g_markup_parse_context_parse(c, data, len, NULL);   /* lo que se pudo leer, sirve */
     g_markup_parse_context_free(c);
     g_string_free(x.text, TRUE);
-    g_free(x.loc);
-    g_free(x.title);
+    x_clear(&x);
 }
 
 Playlist *

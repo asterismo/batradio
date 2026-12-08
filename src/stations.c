@@ -108,55 +108,172 @@ clean(const char *s, gboolean in_quotes)
     return r;
 }
 
-gboolean
-stations_save(GtkListStore *store)
-{
-    GString    *out = g_string_new("#EXTM3U\n");
-    GtkTreeIter it;
-    gboolean    ok, valid;
-    char       *path = prefs_path("radios.m3u"), *dir = g_path_get_dirname(path);
-    GError     *err = NULL;
+/* Lo de cada radio, en orden, para escribirlo en cualquier formato */
+typedef struct {
+    char *name, *genre, *uri, *logo, *home;
+} Row;
 
-    valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(store), &it);
+static GPtrArray *
+rows(GtkListStore *store)
+{
+    GPtrArray  *a = g_ptr_array_new();
+    GtkTreeIter it;
+    gboolean    valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(store), &it);
+
     while (valid) {
-        char *name, *genre, *uri, *logo, *home, *n, *g;
-        gtk_tree_model_get(GTK_TREE_MODEL(store), &it, ST_NAME, &name, ST_GENRE, &genre,
-                           ST_URI, &uri, ST_LOGO_URL, &logo, ST_HOMEPAGE, &home, -1);
-        n = clean(name, FALSE);
+        Row *r = g_new0(Row, 1);
+        gtk_tree_model_get(GTK_TREE_MODEL(store), &it, ST_NAME, &r->name, ST_GENRE, &r->genre,
+                           ST_URI, &r->uri, ST_LOGO_URL, &r->logo, ST_HOMEPAGE, &r->home, -1);
+        g_ptr_array_add(a, r);
+        valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(store), &it);
+    }
+    return a;
+}
+
+static void
+rows_free(GPtrArray *a)
+{
+    guint i;
+    for (i = 0; i < a->len; i++) {
+        Row *r = a->pdata[i];
+        g_free(r->name);
+        g_free(r->genre);
+        g_free(r->uri);
+        g_free(r->logo);
+        g_free(r->home);
+        g_free(r);
+    }
+    g_ptr_array_free(a, TRUE);
+}
+
+static GString *
+to_m3u(GPtrArray *a)
+{
+    GString *out = g_string_new("#EXTM3U\n");
+    guint    i;
+
+    for (i = 0; i < a->len; i++) {
+        Row  *r = a->pdata[i];
+        char *n = clean(r->name, FALSE), *g;
         g_string_append(out, "#EXTINF:-1");
-        if (logo && *logo) {
-            g = clean(logo, TRUE);
+        if (r->logo && *r->logo) {
+            g = clean(r->logo, TRUE);
             g_string_append_printf(out, " tvg-logo=\"%s\"", g);
             g_free(g);
         }
-        if (home && *home) {
-            g = clean(home, TRUE);
+        if (r->home && *r->home) {
+            g = clean(r->home, TRUE);
             g_string_append_printf(out, " homepage=\"%s\"", g);
             g_free(g);
         }
-        g = clean(genre, TRUE);
+        g = clean(r->genre, TRUE);
         if (*g)
             g_string_append_printf(out, " group-title=\"%s\"", g);
-        g_string_append_printf(out, ",%s\n%s\n", n, uri);
+        g_string_append_printf(out, ",%s\n%s\n", n, r->uri);
         g_free(n);
         g_free(g);
-        g_free(logo);
-        g_free(home);
-        g_free(name);
-        g_free(genre);
-        g_free(uri);
-        valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(store), &it);
     }
+    return out;
+}
+
+/* .pls: solo la dirección y el nombre (el formato no tiene más) */
+static GString *
+to_pls(GPtrArray *a)
+{
+    GString *out = g_string_new("[playlist]\n");
+    guint    i;
+
+    for (i = 0; i < a->len; i++) {
+        Row  *r = a->pdata[i];
+        char *n = clean(r->name, FALSE), *u = clean(r->uri, FALSE);
+        g_string_append_printf(out, "File%u=%s\nTitle%u=%s\nLength%u=-1\n", i + 1, u, i + 1, n, i + 1);
+        g_free(n);
+        g_free(u);
+    }
+    g_string_append_printf(out, "NumberOfEntries=%u\nVersion=2\n", a->len);
+    return out;
+}
+
+/* .xspf: con el ícono (<image>), la página (<info>) y el estilo (<meta>) */
+static GString *
+to_xspf(GPtrArray *a)
+{
+    GString *out = g_string_new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                                "<playlist version=\"1\" xmlns=\"http://xspf.org/ns/0/\">\n"
+                                "  <title>" BAT_NAME "</title>\n  <trackList>\n");
+    guint    i;
+
+    for (i = 0; i < a->len; i++) {
+        Row  *r = a->pdata[i];
+        char *t = g_markup_printf_escaped("    <track>\n      <location>%s</location>\n"
+                                          "      <title>%s</title>\n", r->uri, r->name ? r->name : "");
+        g_string_append(out, t);
+        g_free(t);
+        if (r->logo && *r->logo) {
+            t = g_markup_printf_escaped("      <image>%s</image>\n", r->logo);
+            g_string_append(out, t);
+            g_free(t);
+        }
+        if (r->home && *r->home) {
+            t = g_markup_printf_escaped("      <info>%s</info>\n", r->home);
+            g_string_append(out, t);
+            g_free(t);
+        }
+        if (r->genre && *r->genre) {
+            t = g_markup_printf_escaped("      <meta rel=\"https://github.com/asterismo/batradio#genre\">%s</meta>\n",
+                                        r->genre);
+            g_string_append(out, t);
+            g_free(t);
+        }
+        g_string_append(out, "    </track>\n");
+    }
+    g_string_append(out, "  </trackList>\n</playlist>\n");
+    return out;
+}
+
+gboolean
+stations_export(GtkListStore *store, const char *path, PlKind kind, GError **err)
+{
+    GPtrArray *a = rows(store);
+    GString   *out = kind == PL_PLS ? to_pls(a) : kind == PL_XSPF ? to_xspf(a) : to_m3u(a);
+    gboolean   ok = g_file_set_contents(path, out->str, out->len, err);
+
+    g_string_free(out, TRUE);
+    rows_free(a);
+    return ok;
+}
+
+gboolean
+stations_save(GtkListStore *store)
+{
+    char    *path = prefs_path("radios.m3u"), *dir = g_path_get_dirname(path);
+    GError  *err = NULL;
+    gboolean ok;
+
     g_mkdir_with_parents(dir, 0700);
-    ok = g_file_set_contents(path, out->str, out->len, &err);
+    ok = stations_export(store, path, PL_M3U, &err);
     if (!ok) {
         g_warning("%s: %s", path, err->message);
         g_error_free(err);
     }
-    g_string_free(out, TRUE);
     g_free(dir);
     g_free(path);
     return ok;
+}
+
+/* Antes de reemplazar la lista entera, una copia (radios.m3u.anterior) */
+void
+stations_backup(void)
+{
+    char *path = prefs_path("radios.m3u"), *bak = g_strconcat(path, ".anterior", NULL), *data;
+    gsize len;
+
+    if (g_file_get_contents(path, &data, &len, NULL)) {
+        g_file_set_contents(bak, data, len, NULL);
+        g_free(data);
+    }
+    g_free(bak);
+    g_free(path);
 }
 
 gboolean

@@ -26,6 +26,11 @@ typedef struct {
     GtkWidget           *header, *volbox, *spectrum, *eqpanel, *recbox, *listbox;
     GtkWidget           *rec_label, *paned, *vbox;
     guint                rec_timer;
+    GtkTreeModel        *filter;       /* la lista filtrada por estilo o búsqueda */
+    GtkWidget           *style_combo, *search;
+    GPtrArray           *style_keys;   /* el estilo de cada renglón del combo ("" = todos) */
+    char                *style;        /* el estilo elegido, o NULL: todos */
+    guint                list_idle;
     GtkActionGroup      *ag;
     GtkUIManager        *ui;
     GtkListStore        *store;
@@ -109,11 +114,44 @@ scroll_to_cursor(gpointer data)
     return FALSE;
 }
 
+/* La lista puede verse entera (el modelo es W.store) o filtrada (W.filter):
+ * estas dos pasan de un renglón a otro. */
+static gboolean
+filtered(void)
+{
+    return gtk_tree_view_get_model(GTK_TREE_VIEW(W.list)) != GTK_TREE_MODEL(W.store);
+}
+
+static gboolean
+to_view(GtkTreeIter *store_it, GtkTreeIter *view_it)
+{
+    if (!filtered()) {
+        *view_it = *store_it;
+        return TRUE;
+    }
+    return gtk_tree_model_filter_convert_child_iter_to_iter(GTK_TREE_MODEL_FILTER(W.filter),
+                                                            view_it, store_it);
+}
+
+static void
+to_store(GtkTreeIter *view_it, GtkTreeIter *store_it)
+{
+    if (!filtered())
+        *store_it = *view_it;
+    else
+        gtk_tree_model_filter_convert_iter_to_child_iter(GTK_TREE_MODEL_FILTER(W.filter),
+                                                         store_it, view_it);
+}
+
 static void
 select_iter(GtkTreeIter *it)
 {
-    GtkTreePath *path = gtk_tree_model_get_path(GTK_TREE_MODEL(W.store), it);
+    GtkTreeIter  v;
+    GtkTreePath *path;
 
+    if (!to_view(it, &v))
+        return;   /* no se ve con el filtro de ahora */
+    path = gtk_tree_model_get_path(gtk_tree_view_get_model(GTK_TREE_VIEW(W.list)), &v);
     gtk_tree_view_set_cursor(GTK_TREE_VIEW(W.list), path, NULL, FALSE);
     gtk_tree_path_free(path);
     g_idle_add_full(G_PRIORITY_LOW, scroll_to_cursor, NULL, NULL);
@@ -122,8 +160,12 @@ select_iter(GtkTreeIter *it)
 static gboolean
 selected_iter(GtkTreeIter *it)
 {
-    return gtk_tree_selection_get_selected(gtk_tree_view_get_selection(GTK_TREE_VIEW(W.list)),
-                                           NULL, it);
+    GtkTreeIter v;
+
+    if (!gtk_tree_selection_get_selected(gtk_tree_view_get_selection(GTK_TREE_VIEW(W.list)), NULL, &v))
+        return FALSE;
+    to_store(&v, it);
+    return TRUE;
 }
 
 static void stop_recording(void);
@@ -218,6 +260,7 @@ update_volume_label(void)
 static void
 update_all(void)
 {
+    static PlayerState last_state = PS_STOPPED;
     Player     *p = W.player;
     PlayerState st = player_state(p);
     GtkTreeIter it;
@@ -379,9 +422,10 @@ update_all(void)
         g_free(msg);
     } else if (st == PS_WAITING && player_error(p)) {
         show_info(GTK_MESSAGE_INFO, player_error(p));
-    } else if (st == PS_PLAYING || st == PS_STOPPED) {
-        show_info(GTK_MESSAGE_INFO, NULL);
+    } else if (st == PS_PLAYING && last_state != PS_PLAYING) {
+        show_info(GTK_MESSAGE_INFO, NULL);   /* volvió a sonar: el aviso de antes ya no va */
     }
+    last_state = st;
 
     /* el título de la ventana */
     set_logo();
@@ -527,7 +571,7 @@ bat_open(const char *location, gboolean play)
         char    *base = g_path_get_basename(path), *dot = strrchr(base, '.');
         if (dot && dot != base)
             *dot = '\0';
-        add_station_full(e->uri, pl->title ? pl->title : e->title ? e->title : base, e->genre,
+        add_station_full(e->uri, e->title ? e->title : pl->title ? pl->title : base, e->genre,
                          e->logo, e->homepage, play);
         g_free(base);
     } else {
@@ -574,24 +618,29 @@ a_play_stop(GtkAction *a, gpointer data)
         play_iter(&sel);
 }
 
+/* la anterior o la siguiente de las que se ven */
 static void
 step(int dir)
 {
-    GtkTreeIter  it;
-    GtkTreePath *path;
-    int          n = gtk_tree_model_iter_n_children(GTK_TREE_MODEL(W.store), NULL), i;
+    GtkTreeModel *m = gtk_tree_view_get_model(GTK_TREE_VIEW(W.list));
+    GtkTreeIter   it, v;
+    GtkTreePath  *path;
+    int           n = gtk_tree_model_iter_n_children(m, NULL), i;
 
     if (!n)
         return;
-    if (!current_iter(&it) && !selected_iter(&it)) {
-        i = dir > 0 ? 0 : n - 1;
-    } else {
-        path = gtk_tree_model_get_path(GTK_TREE_MODEL(W.store), &it);
+    if ((current_iter(&it) && to_view(&it, &v)) || gtk_tree_selection_get_selected(
+            gtk_tree_view_get_selection(GTK_TREE_VIEW(W.list)), NULL, &v)) {
+        path = gtk_tree_model_get_path(m, &v);
         i = (gtk_tree_path_get_indices(path)[0] + dir + n) % n;
         gtk_tree_path_free(path);
+    } else {
+        i = dir > 0 ? 0 : n - 1;
     }
-    if (gtk_tree_model_iter_nth_child(GTK_TREE_MODEL(W.store), &it, NULL, i))
+    if (gtk_tree_model_iter_nth_child(m, &v, NULL, i)) {
+        to_store(&v, &it);
         play_iter(&it);
+    }
 }
 
 static void a_prev(GtkAction *a, gpointer d) { step(-1); }
@@ -800,40 +849,240 @@ a_add_url(GtkAction *a, gpointer data)
 }
 
 static void
-a_open(GtkAction *a, gpointer data)
+add_list_filters(GtkWidget *d, gboolean save)
 {
-    GtkWidget     *d;
+    static const struct { const char *name; const char *pat[3]; } kinds[] = {
+        { N_("M3U list (.m3u): with icons, pages and styles"), { "*.[mM]3[uU]", "*.[mM]3[uU]8", NULL } },
+        { N_("PLS list (.pls): only addresses and names"),     { "*.[pP][lL][sS]", NULL } },
+        { N_("XSPF list (.xspf): with icons, pages and styles"), { "*.[xX][sS][pP][fF]", NULL } },
+    };
     GtkFileFilter *f;
-    GSList        *files, *l;
+    int            i, k;
 
-    d = gtk_file_chooser_dialog_new(_("Open a List of Stations"), GTK_WINDOW(W.win),
+    if (!save) {
+        f = gtk_file_filter_new();
+        gtk_file_filter_set_name(f, _("Station lists (.m3u, .pls, .xspf)"));
+        for (i = 0; i < 3; i++)
+            for (k = 0; kinds[i].pat[k]; k++)
+                gtk_file_filter_add_pattern(f, kinds[i].pat[k]);
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    }
+    for (i = 0; i < 3; i++) {
+        f = gtk_file_filter_new();
+        gtk_file_filter_set_name(f, _(kinds[i].name));
+        for (k = 0; kinds[i].pat[k]; k++)
+            gtk_file_filter_add_pattern(f, kinds[i].pat[k]);
+        g_object_set_data(G_OBJECT(f), "kind", GINT_TO_POINTER(i == 0 ? PL_M3U : i == 1 ? PL_PLS : PL_XSPF));
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    }
+    if (!save) {
+        f = gtk_file_filter_new();
+        gtk_file_filter_set_name(f, _("All files"));
+        gtk_file_filter_add_pattern(f, "*");
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    }
+}
+
+/* ¿Agregar las radios a la lista o reemplazarla? */
+enum { IMPORT_CANCEL, IMPORT_ADD, IMPORT_REPLACE };
+
+static int
+ask_add_or_replace(guint n)
+{
+    GtkWidget *d;
+    int        r;
+
+    if (!gtk_tree_model_iter_n_children(GTK_TREE_MODEL(W.store), NULL))
+        return IMPORT_ADD;
+    d = gtk_message_dialog_new(GTK_WINDOW(W.win), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
+                               GTK_BUTTONS_NONE,
+                               ngettext("The file has %u station.", "The file has %u stations.", n), n);
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+        _("Add them to your list (the ones already there are not repeated), or replace "
+          "your list with them? If you replace it, the old one is kept in "
+          "~/.config/batradio/radios.m3u.anterior."));
+    gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, IMPORT_CANCEL,
+                           _("_Replace My List"), IMPORT_REPLACE,
+                           _("_Add to My List"), IMPORT_ADD, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), IMPORT_ADD);
+    r = gtk_dialog_run(GTK_DIALOG(d));
+    gtk_widget_destroy(d);
+    return r < 0 ? IMPORT_CANCEL : r;
+}
+
+/* Importar las radios de varias listas: todas juntas, sin repetir */
+static void
+import_files(GSList *files)
+{
+    GPtrArray *entries = g_ptr_array_new();   /* PlEntry*, de las listas */
+    GSList    *lists = NULL, *others = NULL, *l;
+    guint      i, added = 0, already = 0;
+    int        how;
+    char      *cur = NULL, *msg;
+    GtkTreeIter it, first;
+    gboolean   have_first = FALSE;
+
+    for (l = files; l; l = l->next) {
+        Playlist *pl = playlist_load_file(l->data, NULL);   /* por la extensión o el contenido */
+        if (pl && !pl->hls && pl->entries->len) {
+            lists = g_slist_prepend(lists, pl);
+            for (i = 0; i < pl->entries->len; i++)
+                g_ptr_array_add(entries, pl->entries->pdata[i]);
+        } else {
+            playlist_free(pl);
+            others = g_slist_append(others, l->data);   /* un archivo de sonido, un .m3u8 */
+        }
+    }
+    /* una sola lista de una sola radio (con servidores de repuesto): como siempre */
+    if (lists && !lists->next && !others) {
+        Playlist *pl = lists->data;
+        gboolean  many = FALSE;
+        GHashTable *t = g_hash_table_new(g_str_hash, g_str_equal);
+        for (i = 0; i < pl->entries->len; i++) {
+            PlEntry *e = pl->entries->pdata[i];
+            if (e->title)
+                g_hash_table_add(t, e->title);
+        }
+        many = pl->entries->len > 1 && g_hash_table_size(t) > 1;
+        g_hash_table_destroy(t);
+        if (!many) {
+            bat_open(files->data, TRUE);
+            goto out;
+        }
+    }
+    for (l = others; l; l = l->next)
+        bat_open(l->data, l->next == NULL && !entries->len);
+    if (!entries->len)
+        goto out;
+
+    how = ask_add_or_replace(entries->len);
+    if (how == IMPORT_CANCEL)
+        goto out;
+    if (how == IMPORT_REPLACE) {
+        if (current_iter(&it))
+            gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_URI, &cur, -1);
+        stations_backup();
+        set_current(NULL);
+        gtk_list_store_clear(W.store);
+    }
+    for (i = 0; i < entries->len; i++) {
+        PlEntry *e = entries->pdata[i];
+        if (stations_find(W.store, e->uri, &it)) {
+            already++;
+        } else {
+            stations_append_entry(W.store, &it, e);
+            want_logo(&it, FALSE);
+            added++;
+        }
+        if (!have_first) {
+            first = it;
+            have_first = TRUE;
+        }
+    }
+    stations_save(W.store);
+    if (how == IMPORT_REPLACE) {
+        /* la que sonaba sigue siendo la actual, si está en la lista nueva */
+        if (cur && stations_find(W.store, cur, &it)) {
+            set_current(&it);
+            select_iter(&it);
+        } else {
+            player_open(W.player, NULL);
+            if (have_first)
+                select_iter(&first);
+        }
+    } else if (have_first) {
+        select_iter(&first);
+    }
+    if (already)
+        msg = g_strdup_printf(ngettext("%u station imported (%u were already in the list).",
+                                       "%u stations imported (%u were already in the list).", added),
+                              added, already);
+    else
+        msg = g_strdup_printf(ngettext("%u station imported.", "%u stations imported.", added), added);
+    update_all();   /* antes del aviso: si no hay nada sonando, lo escondería */
+    show_info(GTK_MESSAGE_INFO, msg);
+    g_free(msg);
+out:
+    g_free(cur);
+    g_ptr_array_free(entries, TRUE);
+    g_slist_free_full(lists, (GDestroyNotify)playlist_free);
+    g_slist_free(others);
+}
+
+static void
+a_import(GtkAction *a, gpointer data)
+{
+    GtkWidget *d;
+    GSList    *files;
+
+    d = gtk_file_chooser_dialog_new(_("Import a List of Stations"), GTK_WINDOW(W.win),
                                     GTK_FILE_CHOOSER_ACTION_OPEN,
                                     GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                                     GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(d), TRUE);
     if (prefs.last_dir)
         gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), prefs.last_dir);
-    f = gtk_file_filter_new();
-    gtk_file_filter_set_name(f, _("Station lists (.m3u, .pls, .xspf)"));
-    gtk_file_filter_add_pattern(f, "*.[mM]3[uU]");
-    gtk_file_filter_add_pattern(f, "*.[mM]3[uU]8");
-    gtk_file_filter_add_pattern(f, "*.[pP][lL][sS]");
-    gtk_file_filter_add_pattern(f, "*.[xX][sS][pP][fF]");
-    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
-    f = gtk_file_filter_new();
-    gtk_file_filter_set_name(f, _("All files"));
-    gtk_file_filter_add_pattern(f, "*");
-    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
-
+    add_list_filters(d, FALSE);
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
         g_free(prefs.last_dir);
         prefs.last_dir = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d));
         files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(d));
         gtk_widget_destroy(d);
-        for (l = files; l; l = l->next)
-            bat_open(l->data, l->next == NULL);
+        import_files(files);
         g_slist_free_full(files, g_free);
         return;
+    }
+    gtk_widget_destroy(d);
+}
+
+static void
+a_export(GtkAction *a, gpointer data)
+{
+    GtkWidget *d;
+    int        n = gtk_tree_model_iter_n_children(GTK_TREE_MODEL(W.store), NULL);
+
+    if (!n) {
+        show_info(GTK_MESSAGE_INFO, _("The list is empty: there is nothing to export."));
+        return;
+    }
+    d = gtk_file_chooser_dialog_new(_("Export the List of Stations"), GTK_WINDOW(W.win),
+                                    GTK_FILE_CHOOSER_ACTION_SAVE,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(d), TRUE);
+    gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d),
+                                        prefs.last_dir ? prefs.last_dir : g_get_home_dir());
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(d), _("radios.m3u"));
+    add_list_filters(d, TRUE);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
+        char   *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
+        PlKind  k = playlist_kind_from_name(path);
+        GError *err = NULL;
+
+        if (k == PL_NONE) {   /* sin extensión conocida: la del tipo elegido abajo */
+            GtkFileFilter *f = gtk_file_chooser_get_filter(GTK_FILE_CHOOSER(d));
+            char          *p2;
+            k = f ? GPOINTER_TO_INT(g_object_get_data(G_OBJECT(f), "kind")) : PL_M3U;
+            if (k == PL_NONE)
+                k = PL_M3U;
+            p2 = g_strconcat(path, k == PL_PLS ? ".pls" : k == PL_XSPF ? ".xspf" : ".m3u", NULL);
+            g_free(path);
+            path = p2;
+        }
+        g_free(prefs.last_dir);
+        prefs.last_dir = g_path_get_dirname(path);
+        if (stations_export(W.store, path, k, &err)) {
+            char *base = g_path_get_basename(path);
+            char *msg = g_strdup_printf(ngettext("%d station exported to %s.",
+                                                 "%d stations exported to %s.", n), n, base);
+            show_info(GTK_MESSAGE_INFO, msg);
+            g_free(msg);
+            g_free(base);
+        } else {
+            show_info(GTK_MESSAGE_ERROR, err->message);
+            g_error_free(err);
+        }
+        g_free(path);
     }
     gtk_widget_destroy(d);
 }
@@ -1186,6 +1435,575 @@ a_about(GtkAction *a, gpointer data)
     g_free(info);
 }
 
+/* ---- la lista: filtrar, editar, ordenar ------------------------------ */
+
+static void
+schedule_save(void)
+{
+    stations_save(W.store);
+}
+
+/* ¿se ve con el estilo elegido y lo que se busca? */
+static gboolean
+row_visible(GtkTreeModel *m, GtkTreeIter *it, gpointer data)
+{
+    char       *name, *genre;
+    const char *text = W.search ? gtk_entry_get_text(GTK_ENTRY(W.search)) : "";
+    gboolean    ok = TRUE;
+
+    gtk_tree_model_get(m, it, ST_NAME, &name, ST_GENRE, &genre, -1);
+    if (W.style && g_strcmp0(genre ? genre : "", W.style) != 0)
+        ok = FALSE;
+    if (ok && text && *text) {
+        char *t = g_utf8_casefold(text, -1);
+        char *n = g_utf8_casefold(name ? name : "", -1);
+        char *g = g_utf8_casefold(genre ? genre : "", -1);
+        ok = strstr(n, t) || strstr(g, t);
+        g_free(t);
+        g_free(n);
+        g_free(g);
+    }
+    g_free(name);
+    g_free(genre);
+    return ok;
+}
+
+/* La lista entera (se puede reordenar arrastrando) o filtrada */
+static void
+apply_filter(void)
+{
+    const char *text = gtk_entry_get_text(GTK_ENTRY(W.search));
+    GtkTreeIter sel;
+    gboolean    had = selected_iter(&sel);
+
+    if (!W.style && !*text) {
+        if (filtered())
+            gtk_tree_view_set_model(GTK_TREE_VIEW(W.list), GTK_TREE_MODEL(W.store));
+        gtk_tree_view_set_reorderable(GTK_TREE_VIEW(W.list), TRUE);
+    } else {
+        if (!W.filter) {
+            W.filter = gtk_tree_model_filter_new(GTK_TREE_MODEL(W.store), NULL);
+            gtk_tree_model_filter_set_visible_func(GTK_TREE_MODEL_FILTER(W.filter), row_visible,
+                                                   NULL, NULL);
+        }
+        gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(W.filter));
+        if (!filtered())
+            gtk_tree_view_set_model(GTK_TREE_VIEW(W.list), W.filter);
+        gtk_tree_view_set_reorderable(GTK_TREE_VIEW(W.list), FALSE);
+    }
+    if (had || current_iter(&sel))
+        select_iter(&sel);
+}
+
+/* El combo de estilos: «Todos los estilos (32)», «Jazz (3)»… */
+static void
+refresh_styles(void)
+{
+    GHashTable *count = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    GList      *keys, *k;
+    GtkTreeIter it;
+    gboolean    valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(W.store), &it);
+    int         total = 0, i, active = 0, n;
+    char       *t;
+
+    if (!W.style_combo)
+        return;
+    while (valid) {
+        char *g;
+        gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_GENRE, &g, -1);
+        n = GPOINTER_TO_INT(g_hash_table_lookup(count, g ? g : ""));
+        g_hash_table_replace(count, g ? g : g_strdup(""), GINT_TO_POINTER(n + 1));
+        total++;
+        valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(W.store), &it);
+    }
+    W.syncing = TRUE;
+    for (i = (int)W.style_keys->len - 1; i >= 0; i--)
+        gtk_combo_box_remove_text(GTK_COMBO_BOX(W.style_combo), i);
+    g_ptr_array_set_size(W.style_keys, 0);
+    t = g_strdup_printf(_("All styles (%d)"), total);
+    gtk_combo_box_append_text(GTK_COMBO_BOX(W.style_combo), t);
+    g_ptr_array_add(W.style_keys, NULL);
+    g_free(t);
+    keys = g_list_sort(g_hash_table_get_keys(count), (GCompareFunc)g_utf8_collate);
+    for (k = keys; k; k = k->next) {
+        const char *g = k->data;
+        n = GPOINTER_TO_INT(g_hash_table_lookup(count, g));
+        t = g_strdup_printf("%s (%d)", *g ? g : _("No style"), n);
+        gtk_combo_box_append_text(GTK_COMBO_BOX(W.style_combo), t);
+        g_free(t);
+        g_ptr_array_add(W.style_keys, g_strdup(g));
+        if (W.style && g_str_equal(W.style, g))
+            active = W.style_keys->len - 1;
+    }
+    g_list_free(keys);
+    if (W.style && !active) {   /* el estilo elegido ya no está */
+        g_free(W.style);
+        W.style = NULL;
+    }
+    gtk_combo_box_set_active(GTK_COMBO_BOX(W.style_combo), active);
+    W.syncing = FALSE;
+    g_hash_table_destroy(count);
+    apply_filter();
+}
+
+static void
+on_style_combo(GtkComboBox *c, gpointer data)
+{
+    int i = gtk_combo_box_get_active(c);
+
+    if (W.syncing || i < 0 || i >= (int)W.style_keys->len)
+        return;
+    g_free(W.style);
+    W.style = g_strdup(W.style_keys->pdata[i]);
+    apply_filter();
+}
+
+static void
+on_search_changed(GtkEditable *e, gpointer data)
+{
+    apply_filter();
+}
+
+static void
+on_search_icon(GtkEntry *e, GtkEntryIconPosition pos, GdkEvent *ev, gpointer data)
+{
+    gtk_entry_set_text(e, "");
+}
+
+static gboolean
+on_search_key(GtkWidget *w, GdkEventKey *ev, gpointer data)
+{
+    if (ev->keyval == GDK_KEY_Escape) {
+        gtk_entry_set_text(GTK_ENTRY(w), "");
+        gtk_widget_grab_focus(W.list);
+        return TRUE;
+    }
+    if (ev->keyval == GDK_KEY_Down || ev->keyval == GDK_KEY_Return || ev->keyval == GDK_KEY_KP_Enter) {
+        gtk_widget_grab_focus(W.list);   /* a la lista, a elegir */
+        return ev->keyval == GDK_KEY_Down;
+    }
+    return FALSE;
+}
+
+static void
+a_find(GtkAction *a, gpointer data)
+{
+    gtk_widget_grab_focus(W.search);
+}
+
+/* Algo se agregó o se quitó (también al arrastrar para reordenar): se
+ * guarda, se rehacen los estilos y la radio que suena sigue marcada. */
+static gboolean
+list_changed(gpointer data)
+{
+    GtkTreeIter it;
+
+    W.list_idle = 0;
+    if (!current_iter(&it) && player_location(W.player) &&
+        stations_find(W.store, player_location(W.player), &it)) {
+        GtkTreePath *path = gtk_tree_model_get_path(GTK_TREE_MODEL(W.store), &it);
+        W.current = gtk_tree_row_reference_new(GTK_TREE_MODEL(W.store), path);
+        gtk_tree_path_free(path);
+    }
+    schedule_save();
+    refresh_styles();
+    update_all();
+    return FALSE;
+}
+
+static void
+on_store_changed(void)
+{
+    if (!W.list_idle)
+        W.list_idle = g_idle_add(list_changed, NULL);
+}
+
+/* Subir o bajar la elegida, entre las que se ven */
+static void
+move(int dir)
+{
+    GtkTreeModel *m = gtk_tree_view_get_model(GTK_TREE_VIEW(W.list));
+    GtkTreeIter   it, v, nb, nbs;
+    GtkTreePath  *path;
+    gboolean      ok;
+
+    if (!selected_iter(&it) || !to_view(&it, &v))
+        return;
+    if (dir < 0) {
+        path = gtk_tree_model_get_path(m, &v);
+        ok = gtk_tree_path_prev(path) && gtk_tree_model_get_iter(m, &nb, path);
+        gtk_tree_path_free(path);
+    } else {
+        nb = v;
+        ok = gtk_tree_model_iter_next(m, &nb);
+    }
+    if (!ok)
+        return;
+    to_store(&nb, &nbs);
+    gtk_list_store_swap(W.store, &it, &nbs);
+    schedule_save();
+    select_iter(&it);
+}
+
+static void a_move_up(GtkAction *a, gpointer d)   { move(-1); }
+static void a_move_down(GtkAction *a, gpointer d) { move(+1); }
+
+typedef struct {
+    int   pos;
+    char *name, *genre;
+} SortRow;
+
+static int
+cmp_name(gconstpointer a, gconstpointer b)
+{
+    const SortRow *x = a, *y = b;
+    return g_utf8_collate(x->name, y->name);
+}
+
+static int
+cmp_style(gconstpointer a, gconstpointer b)
+{
+    const SortRow *x = a, *y = b;
+    int c;
+    /* los que no tienen estilo, al final */
+    if (!*x->genre != !*y->genre)
+        return *x->genre ? -1 : 1;
+    c = g_utf8_collate(x->genre, y->genre);
+    return c ? c : g_utf8_collate(x->name, y->name);
+}
+
+static void
+sort_list(GCompareFunc cmp, const char *question)
+{
+    int          n = gtk_tree_model_iter_n_children(GTK_TREE_MODEL(W.store), NULL), i;
+    SortRow     *rows;
+    int         *order;
+    GtkTreeIter  it;
+    GtkWidget   *d;
+    int          r;
+
+    if (n < 2)
+        return;
+    d = gtk_message_dialog_new(GTK_WINDOW(W.win), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
+                               GTK_BUTTONS_OK_CANCEL, "%s", question);
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+        _("The order you have now is lost (you can still move each station with Alt+Up and Alt+Down, or by dragging it)."));
+    r = gtk_dialog_run(GTK_DIALOG(d));
+    gtk_widget_destroy(d);
+    if (r != GTK_RESPONSE_OK)
+        return;
+    rows = g_new0(SortRow, n);
+    order = g_new(int, n);
+    gtk_tree_model_get_iter_first(GTK_TREE_MODEL(W.store), &it);
+    for (i = 0; i < n; i++) {
+        char *nm, *g;
+        gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_NAME, &nm, ST_GENRE, &g, -1);
+        rows[i].pos = i;
+        rows[i].name = g_utf8_casefold(nm ? nm : "", -1);
+        rows[i].genre = g_utf8_casefold(g ? g : "", -1);
+        g_free(nm);
+        g_free(g);
+        gtk_tree_model_iter_next(GTK_TREE_MODEL(W.store), &it);
+    }
+    qsort(rows, n, sizeof *rows, (int (*)(const void *, const void *))cmp);
+    for (i = 0; i < n; i++) {
+        order[i] = rows[i].pos;
+        g_free(rows[i].name);
+        g_free(rows[i].genre);
+    }
+    gtk_list_store_reorder(W.store, order);
+    g_free(order);
+    g_free(rows);
+    schedule_save();
+    if (current_iter(&it))
+        select_iter(&it);
+}
+
+static void
+a_sort_name(GtkAction *a, gpointer data)
+{
+    sort_list(cmp_name, _("Sort the whole list by name?"));
+}
+
+static void
+a_sort_style(GtkAction *a, gpointer data)
+{
+    sort_list(cmp_style, _("Sort the whole list by style (and by name within each style)?"));
+}
+
+/* Los estilos que hay, para los combos de editar */
+static void
+fill_styles(GtkWidget *combo)
+{
+    guint i;
+    for (i = 1; i < W.style_keys->len; i++)
+        if (*(char *)W.style_keys->pdata[i])
+            gtk_combo_box_append_text(GTK_COMBO_BOX(combo), W.style_keys->pdata[i]);
+}
+
+static void
+a_rename_style(GtkAction *a, gpointer data)
+{
+    GtkWidget  *d, *entry, *box, *l;
+    GtkTreeIter it;
+    char       *old = W.style ? g_strdup(W.style) : NULL;
+    int         changed = 0;
+    gboolean    valid;
+
+    if (!old && selected_iter(&it))
+        gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_GENRE, &old, -1);
+    if (!old || !*old) {
+        show_info(GTK_MESSAGE_INFO, _("Choose a style above the list (or a station that has one) to rename it."));
+        g_free(old);
+        return;
+    }
+    d = gtk_dialog_new_with_buttons(_("Rename a Style"), GTK_WINDOW(W.win),
+                                    GTK_DIALOG_MODAL | GTK_DIALOG_NO_SEPARATOR,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    _("_Rename"), GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
+    box = gtk_vbox_new(FALSE, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 10);
+    {
+        char *t = g_strdup_printf(_("New name for «%s» (in all its stations):"), old);
+        l = gtk_label_new(t);
+        g_free(t);
+    }
+    gtk_misc_set_alignment(GTK_MISC(l), 0, .5);
+    entry = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(entry), old);
+    gtk_entry_set_activates_default(GTK_ENTRY(entry), TRUE);
+    gtk_box_pack_start(GTK_BOX(box), l, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), entry, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(d))), box, TRUE, TRUE, 0);
+    gtk_widget_show_all(d);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
+        char *nw = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(entry))));
+        valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(W.store), &it);
+        while (valid) {
+            char *g;
+            gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_GENRE, &g, -1);
+            if (g_strcmp0(g, old) == 0) {
+                gtk_list_store_set(W.store, &it, ST_GENRE, nw, -1);
+                changed++;
+            }
+            g_free(g);
+            valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(W.store), &it);
+        }
+        if (W.style && g_str_equal(W.style, old)) {
+            g_free(W.style);
+            W.style = *nw ? g_strdup(nw) : g_strdup("");
+        }
+        schedule_save();
+        refresh_styles();
+        update_all();
+        g_free(nw);
+    }
+    gtk_widget_destroy(d);
+    g_free(old);
+}
+
+/* ---- editar una radio ------------------------------------------------- */
+
+typedef struct {
+    GtkWidget *img;
+    char      *uri;        /* la de antes */
+    char      *new_icon;   /* el archivo elegido, o NULL */
+    gboolean   drop_icon;  /* quitar el propio */
+} EditCtx;
+
+static void
+edit_show_icon(EditCtx *e)
+{
+    GdkPixbuf *pb = NULL;
+
+    if (e->new_icon)
+        pb = gdk_pixbuf_new_from_file_at_size(e->new_icon, 48, 48, NULL);
+    else if (!e->drop_icon)
+        pb = logos_get(e->uri, 48);
+    if (pb) {
+        gtk_image_set_from_pixbuf(GTK_IMAGE(e->img), pb);
+        g_object_unref(pb);
+    } else {
+        gtk_image_set_from_icon_name(GTK_IMAGE(e->img), "audio-x-generic", GTK_ICON_SIZE_DIALOG);
+        gtk_image_set_pixel_size(GTK_IMAGE(e->img), 48);
+    }
+}
+
+static void
+edit_choose_icon(GtkButton *b, EditCtx *e)
+{
+    GtkWidget     *d, *preview;
+    GtkFileFilter *f;
+
+    d = gtk_file_chooser_dialog_new(_("Choose an Icon"), GTK_WINDOW(gtk_widget_get_toplevel(GTK_WIDGET(b))),
+                                    GTK_FILE_CHOOSER_ACTION_OPEN,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
+    f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, _("Images"));
+    gtk_file_filter_add_pixbuf_formats(f);
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    preview = gtk_image_new();
+    gtk_file_chooser_set_preview_widget(GTK_FILE_CHOOSER(d), preview);
+    g_signal_connect(d, "update-preview", G_CALLBACK(update_preview), preview);
+    if (prefs.last_dir)
+        gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), prefs.last_dir);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
+        g_free(e->new_icon);
+        e->new_icon = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
+        e->drop_icon = FALSE;
+        g_free(prefs.last_dir);
+        prefs.last_dir = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d));
+        edit_show_icon(e);
+    }
+    gtk_widget_destroy(d);
+}
+
+static void
+edit_drop_icon(GtkButton *b, EditCtx *e)
+{
+    g_free(e->new_icon);
+    e->new_icon = NULL;
+    e->drop_icon = TRUE;
+    edit_show_icon(e);
+}
+
+static void
+a_edit(GtkAction *a, gpointer data)
+{
+    GtkTreeIter it, other;
+    GtkWidget  *d, *table, *name, *url, *genre, *home, *l, *hb, *b;
+    EditCtx     e = { 0 };
+    char       *n0, *g0, *h0;
+    int         row = 0;
+    gboolean    is_current = FALSE;
+
+    if (!selected_iter(&it) && !current_iter(&it))
+        return;
+    {
+        GtkTreeIter cur;
+        if (current_iter(&cur)) {
+            GtkTreePath *p1 = gtk_tree_model_get_path(GTK_TREE_MODEL(W.store), &it);
+            GtkTreePath *p2 = gtk_tree_model_get_path(GTK_TREE_MODEL(W.store), &cur);
+            is_current = gtk_tree_path_compare(p1, p2) == 0;
+            gtk_tree_path_free(p1);
+            gtk_tree_path_free(p2);
+        }
+    }
+    gtk_tree_model_get(GTK_TREE_MODEL(W.store), &it, ST_NAME, &n0, ST_URI, &e.uri, ST_GENRE, &g0,
+                       ST_HOMEPAGE, &h0, -1);
+
+    d = gtk_dialog_new_with_buttons(_("Edit the Station"), GTK_WINDOW(W.win),
+                                    GTK_DIALOG_MODAL | GTK_DIALOG_NO_SEPARATOR,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_SAVE, GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
+    table = gtk_table_new(5, 2, FALSE);
+    gtk_container_set_border_width(GTK_CONTAINER(table), 10);
+    gtk_table_set_row_spacings(GTK_TABLE(table), 6);
+    gtk_table_set_col_spacings(GTK_TABLE(table), 8);
+
+    name = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(name), n0 ? n0 : "");
+    url = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(url), e.uri);
+    gtk_entry_set_width_chars(GTK_ENTRY(url), 46);
+    genre = gtk_combo_box_entry_new_text();
+    fill_styles(genre);
+    gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(genre))), g0 ? g0 : "");
+    home = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(home), h0 ? h0 : "");
+    gtk_widget_set_tooltip_text(home, _("The station's web page; its icon is taken from there if it has none of its own"));
+    gtk_entry_set_activates_default(GTK_ENTRY(name), TRUE);
+    gtk_entry_set_activates_default(GTK_ENTRY(url), TRUE);
+    gtk_entry_set_activates_default(GTK_ENTRY(home), TRUE);
+    gtk_entry_set_activates_default(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(genre))), TRUE);
+
+    hb = gtk_hbox_new(FALSE, 6);
+    e.img = gtk_image_new();
+    edit_show_icon(&e);
+    gtk_box_pack_start(GTK_BOX(hb), e.img, FALSE, FALSE, 0);
+    b = gtk_button_new_with_mnemonic(_("_Choose…"));
+    g_signal_connect(b, "clicked", G_CALLBACK(edit_choose_icon), &e);
+    gtk_box_pack_start(GTK_BOX(hb), b, FALSE, FALSE, 0);
+    b = gtk_button_new_with_mnemonic(_("_Remove Mine"));
+    gtk_widget_set_tooltip_text(b, _("Back to the station's own icon, if it has one"));
+    gtk_widget_set_sensitive(b, logos_has_custom(e.uri));
+    g_signal_connect(b, "clicked", G_CALLBACK(edit_drop_icon), &e);
+    gtk_box_pack_start(GTK_BOX(hb), b, FALSE, FALSE, 0);
+
+#define ROW(text, w) \
+    l = gtk_label_new_with_mnemonic(text); \
+    gtk_misc_set_alignment(GTK_MISC(l), 0, .5); \
+    gtk_label_set_mnemonic_widget(GTK_LABEL(l), w); \
+    gtk_table_attach(GTK_TABLE(table), l, 0, 1, row, row + 1, GTK_FILL, GTK_FILL, 0, 0); \
+    gtk_table_attach(GTK_TABLE(table), w, 1, 2, row, row + 1, GTK_EXPAND | GTK_FILL, 0, 0, 0); \
+    row++;
+    ROW(_("_Name:"), name);
+    ROW(_("_Address:"), url);
+    ROW(_("_Style:"), genre);
+    ROW(_("_Web page:"), home);
+    ROW(_("_Icon:"), hb);
+#undef ROW
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(d))), table, TRUE, TRUE, 0);
+    gtk_widget_show_all(d);
+
+    while (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
+        char *n = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(name))));
+        char *u = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(url))));
+        char *g = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(genre))))));
+        char *h = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(home))));
+        gboolean uri_changed;
+
+        if (*u && !strstr(u, "://") && !g_file_test(u, G_FILE_TEST_EXISTS)) {
+            char *t = g_strconcat("http://", u, NULL);
+            g_free(u);
+            u = t;
+        }
+        uri_changed = g_strcmp0(u, e.uri) != 0;
+        if (!*u || (uri_changed && stations_find(W.store, u, &other))) {
+            show_info(GTK_MESSAGE_WARNING, *u ? _("That address is already in the list.")
+                                              : _("The station needs an address."));
+            gtk_widget_grab_focus(url);
+            g_free(n); g_free(u); g_free(g); g_free(h);
+            continue;
+        }
+        if (uri_changed)
+            logos_rename(e.uri, u);
+        gtk_list_store_set(W.store, &it, ST_NAME, *n ? n : n0, ST_AUTO, FALSE, ST_URI, u,
+                           ST_GENRE, g, ST_HOMEPAGE, *h ? h : NULL, -1);
+        if (e.new_icon) {
+            GError *err = NULL;
+            if (!logos_set_custom(u, e.new_icon, &err)) {
+                show_info(GTK_MESSAGE_WARNING, err ? err->message : e.new_icon);
+                g_clear_error(&err);
+            }
+        } else if (e.drop_icon) {
+            logos_remove_custom(u);
+        }
+        refresh_logo_rows(u);
+        want_logo(&it, e.drop_icon || g_strcmp0(h, h0) != 0);
+        if (is_current && uri_changed) {
+            if (player_active(W.player))
+                play_iter(&it);
+            else
+                player_open(W.player, u);
+        }
+        schedule_save();
+        refresh_styles();
+        update_all();
+        g_free(n); g_free(u); g_free(g); g_free(h);
+        break;
+    }
+    gtk_widget_destroy(d);
+    g_free(e.uri);
+    g_free(e.new_icon);
+    g_free(n0);
+    g_free(g0);
+    g_free(h0);
+}
+
 static const GtkActionEntry entries[] = {
     { "RadioMenu", NULL, N_("_Radio"), NULL, NULL, NULL },
     { "PlayMenu",  NULL, N_("_Playback"), NULL, NULL, NULL },
@@ -1193,7 +2011,8 @@ static const GtkActionEntry entries[] = {
     { "HelpMenu",  NULL, N_("_Help"), NULL, NULL, NULL },
 
     { "AddUrl",  GTK_STOCK_ADD,    N_("_Add a Station…"), "<control>L", N_("Add a station by its address and listen to it"), G_CALLBACK(a_add_url) },
-    { "Open",    GTK_STOCK_OPEN,   N_("_Open…"), "<control>O", N_("Add the stations of a .m3u, .pls or .xspf file"), G_CALLBACK(a_open) },
+    { "Open",    GTK_STOCK_OPEN,   N_("_Import a List…"), "<control>O", N_("Add the stations of a .m3u, .pls or .xspf file, or replace your list with them"), G_CALLBACK(a_import) },
+    { "Export",  GTK_STOCK_SAVE_AS, N_("_Export the List…"), "<shift><control>S", N_("Save your list of stations as .m3u, .pls or .xspf"), G_CALLBACK(a_export) },
     { "CopyUri", GTK_STOCK_COPY,   N_("Copy the A_ddress"), "", N_("Copy the address of the chosen station"), G_CALLBACK(a_copy_uri) },
     { "Remove",  GTK_STOCK_REMOVE, N_("_Remove from the List"), "Delete", N_("Remove the chosen station from the list"), G_CALLBACK(a_remove) },
     { "Quit",    GTK_STOCK_QUIT,   N_("_Quit"), "<control>Q", NULL, G_CALLBACK(a_quit) },
@@ -1210,6 +2029,14 @@ static const GtkActionEntry entries[] = {
     { "ChooseIcon", NULL, N_("Choose an _Icon…"), NULL, N_("An image of yours for this station"), G_CALLBACK(a_choose_icon) },
     { "RemoveIcon", NULL, N_("Remove My Icon"), NULL, N_("Back to the station's own icon, if it has one"), G_CALLBACK(a_remove_icon) },
     { "LayoutMenu", NULL, N_("_Layout"), NULL, NULL, NULL },
+    { "ListMenu",   NULL, N_("_List"), NULL, NULL, NULL },
+    { "Edit",       GTK_STOCK_EDIT, N_("_Edit the Station…"), "F2", N_("Name, address, style, web page and icon"), G_CALLBACK(a_edit) },
+    { "MoveUp",     GTK_STOCK_GO_UP, N_("Move _Up"), "<alt>Up", N_("Move the station up in the list (you can also drag it)"), G_CALLBACK(a_move_up) },
+    { "MoveDown",   GTK_STOCK_GO_DOWN, N_("Move _Down"), "<alt>Down", N_("Move the station down in the list"), G_CALLBACK(a_move_down) },
+    { "SortName",   GTK_STOCK_SORT_ASCENDING, N_("Sort by _Name"), NULL, NULL, G_CALLBACK(a_sort_name) },
+    { "SortStyle",  NULL, N_("Sort by _Style"), NULL, NULL, G_CALLBACK(a_sort_style) },
+    { "RenameStyle", NULL, N_("_Rename the Style…"), NULL, N_("Change the name of a style in all its stations"), G_CALLBACK(a_rename_style) },
+    { "Find",       GTK_STOCK_FIND, N_("_Find in the List"), "<control>F", N_("Show only the stations whose name or style has what you type"), G_CALLBACK(a_find) },
 
     { "Shortcuts", NULL,            N_("_Keyboard Shortcuts"), "F1", NULL, G_CALLBACK(a_shortcuts) },
     { "About",     GTK_STOCK_ABOUT, N_("_About"), NULL, NULL, G_CALLBACK(a_about) },
@@ -1229,13 +2056,14 @@ static const GtkRadioActionEntry layouts[] = {
 };
 
 /* los que van solo en la barra compacta */
-static const char *compact_only[] = { "SepC", "Remove", "CopyTitle", "Reconnect", NULL };
+static const char *compact_only[] = { "Export", "SepC", "Remove", "CopyTitle", "Reconnect", NULL };
 
 static const char *ui_xml =
 "<ui>"
 " <menubar name='Menu'>"
 "  <menu action='RadioMenu'>"
-"   <menuitem action='AddUrl'/><menuitem action='Open'/>"
+"   <menuitem action='AddUrl'/>"
+"   <separator/><menuitem action='Open'/><menuitem action='Export'/>"
 "   <separator/><menuitem action='CopyUri'/><menuitem action='ChooseIcon'/><menuitem action='RemoveIcon'/>"
 "   <menuitem action='Remove'/>"
 "   <separator/><menuitem action='OpenRecordings'/>"
@@ -1247,6 +2075,12 @@ static const char *ui_xml =
 "   <separator/><menuitem action='VolUp'/><menuitem action='VolDown'/><menuitem action='Mute'/>"
 "   <separator/><menuitem action='Record'/><menuitem action='CopyTitle'/>"
 "  </menu>"
+"  <menu action='ListMenu'>"
+"   <menuitem action='Edit'/><menuitem action='Find'/>"
+"   <separator/><menuitem action='MoveUp'/><menuitem action='MoveDown'/>"
+"   <separator/><menuitem action='SortName'/><menuitem action='SortStyle'/>"
+"   <separator/><menuitem action='RenameStyle'/>"
+"  </menu>"
 "  <menu action='ViewMenu'>"
 "   <menu action='LayoutMenu'><menuitem action='LayoutH'/><menuitem action='LayoutV'/></menu>"
 "   <separator/><menuitem action='ShowSpectrum'/><menuitem action='ShowEq'/>"
@@ -1257,13 +2091,13 @@ static const char *ui_xml =
 " <toolbar name='Toolbar'>"
 "  <toolitem action='Prev'/><toolitem action='PlayStop'/><toolitem action='Next'/>"
 "  <separator/><toolitem action='Record'/>"
-"  <separator/><toolitem action='AddUrl'/><toolitem action='Open'/>"
+"  <separator/><toolitem action='AddUrl'/><toolitem action='Open'/><toolitem action='Export'/>"
 "  <separator name='SepC'/><toolitem action='Remove'/><toolitem action='CopyTitle'/>"
 "  <toolitem action='Reconnect'/>"
 "  <toolitem action='Mute'/>"
 " </toolbar>"
 " <popup name='ListMenu'>"
-"  <menuitem action='PlayStop'/><separator/><menuitem action='CopyUri'/>"
+"  <menuitem action='PlayStop'/><separator/><menuitem action='Edit'/><menuitem action='CopyUri'/>"
 "  <menuitem action='ChooseIcon'/><menuitem action='RemoveIcon'/><separator/><menuitem action='Remove'/>"
 " </popup>"
 "</ui>";
@@ -1273,10 +2107,12 @@ static const char *ui_xml =
 static void
 on_row_activated(GtkTreeView *tv, GtkTreePath *path, GtkTreeViewColumn *c, gpointer data)
 {
-    GtkTreeIter it;
+    GtkTreeIter it, v;
 
-    if (gtk_tree_model_get_iter(GTK_TREE_MODEL(W.store), &it, path))
+    if (gtk_tree_model_get_iter(gtk_tree_view_get_model(tv), &v, path)) {
+        to_store(&v, &it);
         play_iter(&it);
+    }
 }
 
 static gboolean
@@ -1299,7 +2135,7 @@ on_list_button(GtkWidget *tv, GdkEventButton *ev, gpointer data)
 static GtkWidget *
 list_new(void)
 {
-    GtkWidget         *scroll;
+    GtkWidget         *scroll, *bar, *box;
     GtkCellRenderer   *r;
     GtkTreeViewColumn *c;
 
@@ -1332,12 +2168,38 @@ list_new(void)
 
     g_signal_connect(W.list, "row-activated", G_CALLBACK(on_row_activated), NULL);
     g_signal_connect(W.list, "button-press-event", G_CALLBACK(on_list_button), NULL);
+    gtk_tree_view_set_reorderable(GTK_TREE_VIEW(W.list), TRUE);   /* arrastrar para ordenar */
+    g_signal_connect_swapped(W.store, "row-inserted", G_CALLBACK(on_store_changed), NULL);
+    g_signal_connect_swapped(W.store, "row-deleted", G_CALLBACK(on_store_changed), NULL);
 
     scroll = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(scroll), GTK_SHADOW_IN);
     gtk_container_add(GTK_CONTAINER(scroll), W.list);
-    return scroll;
+
+    /* arriba de la lista: el estilo (como carpetas) y buscar */
+    bar = gtk_hbox_new(FALSE, 6);
+    W.style_keys = g_ptr_array_new_with_free_func(g_free);
+    W.style_combo = gtk_combo_box_new_text();
+    gtk_widget_set_tooltip_text(W.style_combo, _("Show only the stations of one style"));
+    g_signal_connect(W.style_combo, "changed", G_CALLBACK(on_style_combo), NULL);
+    W.search = gtk_entry_new();
+    gtk_entry_set_icon_from_stock(GTK_ENTRY(W.search), GTK_ENTRY_ICON_PRIMARY, GTK_STOCK_FIND);
+    gtk_entry_set_icon_from_stock(GTK_ENTRY(W.search), GTK_ENTRY_ICON_SECONDARY, GTK_STOCK_CLEAR);
+    gtk_entry_set_icon_tooltip_text(GTK_ENTRY(W.search), GTK_ENTRY_ICON_SECONDARY, _("Clear"));
+    gtk_widget_set_tooltip_text(W.search, _("Find a station by its name or style (Ctrl+F)"));
+    gtk_entry_set_width_chars(GTK_ENTRY(W.search), 12);
+    g_signal_connect(W.search, "changed", G_CALLBACK(on_search_changed), NULL);
+    g_signal_connect(W.search, "icon-press", G_CALLBACK(on_search_icon), NULL);
+    g_signal_connect(W.search, "key-press-event", G_CALLBACK(on_search_key), NULL);
+    gtk_box_pack_start(GTK_BOX(bar), W.style_combo, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(bar), W.search, TRUE, TRUE, 0);
+
+    box = gtk_vbox_new(FALSE, 4);
+    gtk_box_pack_start(GTK_BOX(box), bar, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), scroll, TRUE, TRUE, 0);
+    refresh_styles();
+    return box;
 }
 
 /* ---- arriba: lo que suena -------------------------------------------- */
@@ -1623,7 +2485,8 @@ bat_window_new(void)
     g_object_set(act("Prev"), "short-label", _("Previous"), NULL);
     g_object_set(act("Next"), "short-label", _("Next"), NULL);
     g_object_set(act("AddUrl"), "short-label", _("Add"), NULL);
-    g_object_set(act("Open"), "short-label", _("Open"), NULL);
+    g_object_set(act("Open"), "short-label", _("Import"), NULL);
+    g_object_set(act("Export"), "short-label", _("Export"), NULL);
     g_object_set(act("Remove"), "short-label", _("Remove"), NULL);
     g_object_set(act("CopyTitle"), "short-label", _("Copy Title"), NULL);
     g_object_set(act("Mute"), "short-label", _("Mute"), "icon-name", "audio-volume-high", NULL);

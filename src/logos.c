@@ -487,3 +487,25 @@ logos_want(const char *uri, const char *logo_url, const char *homepage, gboolean
     if (!current)
         job_next();
 }
+
+/* La radio cambió de dirección: su ícono (propio o bajado) la sigue */
+void
+logos_rename(const char *old_uri, const char *new_uri)
+{
+    char *a, *b;
+
+    if (!old_uri || !new_uri || g_str_equal(old_uri, new_uri))
+        return;
+    a = custom_path(old_uri);
+    b = custom_path(new_uri);
+    g_rename(a, b);
+    g_free(a);
+    g_free(b);
+    a = cache_path(old_uri, ".png");
+    b = cache_path(new_uri, ".png");
+    g_rename(a, b);
+    g_free(a);
+    g_free(b);
+    g_hash_table_remove(cache, old_uri);
+    g_hash_table_remove(cache, new_uri);
+}
