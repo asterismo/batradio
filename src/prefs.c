@@ -79,6 +79,11 @@ prefs_load(void)
         prefs.mute = g_key_file_get_boolean(kf, "sonido", "silencio", NULL);
         prefs.last_uri = g_key_file_get_string(kf, "radio", "ultima", NULL);
         prefs.last_dir = g_key_file_get_string(kf, "archivos", "ultima_carpeta", NULL);
+        prefs.rb_country = g_key_file_get_string(kf, "buscador", "pais", NULL);
+        n = g_key_file_get_integer(kf, "buscador", "orden", &e);
+        if (!e)
+            prefs.rb_order = CLAMP(n, 0, 3);
+        g_clear_error(&e);
     }
     g_key_file_free(kf);
     g_free(path);
@@ -108,6 +113,9 @@ prefs_save(void)
         g_key_file_set_string(kf, "radio", "ultima", prefs.last_uri);
     if (prefs.last_dir)
         g_key_file_set_string(kf, "archivos", "ultima_carpeta", prefs.last_dir);
+    if (prefs.rb_country)
+        g_key_file_set_string(kf, "buscador", "pais", prefs.rb_country);
+    g_key_file_set_integer(kf, "buscador", "orden", prefs.rb_order);
     data = g_key_file_to_data(kf, NULL, NULL);
     g_mkdir_with_parents(dir, 0700);
     g_file_set_contents(path, data, -1, NULL);
