@@ -47,15 +47,47 @@ igual.
 
 ## Estado
 
-**Versión 0.4.0: etapas 1 a 4 de 6.** Escuchar (la lista con radios de
+**Versión 0.5.0: etapas 1 a 5 de 7.** Escuchar (la lista con radios de
 ejemplo, el tema que suena, las listas `.m3u`/`.pls`/`.xspf`, la
 reconexión automática), el equipo de audio (las dos disposiciones, las
 barritas, el ecualizador, grabar y los íconos de las radios), la lista
-(editar, ordenar, estilos, buscar, importar y exportar) y el buscador de
-Radio Browser. El historial y la bandeja del sistema vienen en las etapas
-siguientes (ver [Plan](#plan)).
+(editar, ordenar, estilos, buscar, importar y exportar), el buscador de
+Radio Browser, y la bandeja del sistema con una sola ventana. El
+historial y las notificaciones vienen en las etapas siguientes (ver
+[Plan](#plan)).
 
-## Qué hace (versión 0.4.0)
+## Qué hace (versión 0.5.0)
+
+- **En la bandeja del sistema** (la del panel de XFCE, LXDE, MATE,
+  fbpanel, stalonetray, wmsystemtray en WindowMaker…), con el ícono de
+  BatRadio: **en color mientras suena**, apagado si está parada. Al pasar
+  el mouse dice la radio, el tema y si está sonando o grabando.
+  - **Clic**: muestra o esconde la ventana. **Clic del medio**: escuchar o
+    parar. **Rueda**: el volumen.
+  - **Clic derecho**, el menú: arriba la radio y el tema; *Escuchar* /
+    *Parar*, *Radio anterior*, *Radio siguiente*, *Silencio*, *Grabar*;
+    **Radios ▸**, toda la lista para elegir, con un submenú por estilo (la
+    que suena, en negrita); *Buscar radios en internet…*, *Mostrar
+    BatRadio* y *Salir*. Son los mismos comandos que los de la ventana:
+    dicen y hacen lo mismo.
+  - **Cerrar la ventana la esconde en la bandeja y la radio sigue
+    sonando**; *Salir* (*Ctrl+Q*, o desde la bandeja) termina BatRadio. Si
+    no hay bandeja (WindowMaker solo, por ejemplo), cerrar la ventana sale,
+    como siempre; y si el panel se cierra con la ventana escondida, la
+    ventana vuelve sola.
+  - Las dos cosas se apagan en *Ver → Ícono en la bandeja del sistema* y
+    *Ver → Al cerrar la ventana, sigue en la bandeja*.
+  - `batradio --tray` arranca escondido en la bandeja: para ponerlo en el
+    inicio de la sesión (en XFCE, *Configuración → Sesión e inicio →
+    Inicio automático*). Si a los 3 segundos no apareció ninguna bandeja,
+    se muestra la ventana.
+- **Una sola ventana**: si BatRadio ya está abierto y se lo vuelve a abrir
+  (del menú, el dock, CrowFiler con una `.m3u`, o `batradio DIRECCIÓN` en
+  una terminal), no se abre otro: el que ya está trae su ventana al frente
+  (aunque estuviera escondida en la bandeja) y agrega y pone la radio, si
+  se le pasó una. Se hablan por un socket Unix en `$XDG_RUNTIME_DIR` (sin
+  D-Bus), uno por usuario y por pantalla de X. `batradio
+  --new-instance` abre otro igual.
 
 - **Buscar radios en internet** (*Ctrl+B*, o *Buscar* en la barra), en
   [Radio Browser](https://www.radio-browser.info), un directorio libre
@@ -281,7 +313,7 @@ Eso usa `slackbuild/build-all.sh`, que arma el `.tgz` de BatRadio con
 `slackbuild/batradio.SlackBuild` y lo instala con `upgradepkg`. Los
 paquetes quedan en `/tmp`. El SlackBuild detecta solo si la máquina es
 i586/i686 (32 bits) o x86_64, y también sirve suelto, al estilo
-SlackBuilds.org, con `batradio-0.4.0.tar.gz` en `slackbuild/`.
+SlackBuilds.org, con `batradio-0.5.0.tar.gz` en `slackbuild/`.
 
 ## Desinstalar
 
@@ -351,7 +383,12 @@ y los `.po`.
 batradio                                     # la lista, con la última radio elegida
 batradio https://ice1.somafm.com/groovesalad-128-mp3
 batradio misradios.m3u                       # agrega las radios de la lista
+batradio --tray                              # escondido en la bandeja (inicio de la sesión)
+batradio --new-instance                      # otro BatRadio, aunque ya haya uno abierto
 ```
+
+Si BatRadio ya está abierto, `batradio` (con o sin radio) usa ese y trae
+su ventana al frente.
 
 ## Plan
 
@@ -369,10 +406,12 @@ batradio misradios.m3u                       # agrega las radios de la lista
 4. ~~**Buscador de Radio Browser** (radio-browser.info): por nombre, estilo
    y país (Uruguay de entrada si el idioma es `es_UY`), escuchar sin
    agregar, **agregar a la lista con un clic**, con su ícono~~ ✔
-5. **Historial de temas** (lo que sonó en cada radio, con la hora; copiar,
+5. ~~**Bandeja del sistema** (con su menú; seguir sonando con la ventana
+   cerrada; `--tray`) y **una sola ventana** (abrirlo otra vez trae al
+   frente la que está)~~ ✔
+6. **Historial de temas** (lo que sonó en cada radio, con la hora; copiar,
    buscar), grabar cortando por tema y **temporizador** para apagar
-6. **Bandeja del sistema** (seguir sonando con la ventana cerrada),
-   **notificaciones** del tema nuevo (libnotify), teclas multimedia aunque
+7. **Notificaciones** del tema nuevo (libnotify), teclas multimedia aunque
    la ventana no esté activa, MPRIS por D-Bus (GDBus), **Preferencias**
    (la carpeta de grabaciones, entre otras), y pulido del README
 
@@ -400,6 +439,8 @@ src/equalizer.c el ecualizador gráfico de 10 bandas
 src/record.c    grabar: segunda conexión con libcurl, directo al archivo
 src/logos.c     los íconos de las radios: bajarlos, guardarlos, el propio
 src/browser.c   el buscador de Radio Browser (json-glib)
+src/tray.c      la bandeja del sistema (GtkStatusIcon) y su menú
+src/single.c    una sola ventana: el socket Unix entre el que está y el nuevo
 src/prefs.c     preferencias
 ```
 

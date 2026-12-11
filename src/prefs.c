@@ -8,6 +8,7 @@
 BatPrefs prefs = {
     .width = 860, .height = 560, .vwidth = 560, .vheight = 640,
     .layout = LAYOUT_HORIZONTAL, .paned = 400, .show_eq = TRUE, .show_spectrum = TRUE,
+    .show_tray = TRUE, .close_to_tray = TRUE,
     .eq_on = TRUE, .volume = 0.7,
 };
 
@@ -62,6 +63,10 @@ prefs_load(void)
             prefs.show_eq_v = g_key_file_get_boolean(kf, "ventana", "ecualizador_vertical", NULL);
         if (g_key_file_has_key(kf, "ventana", "espectro", NULL))
             prefs.show_spectrum = g_key_file_get_boolean(kf, "ventana", "espectro", NULL);
+        if (g_key_file_has_key(kf, "bandeja", "icono", NULL))
+            prefs.show_tray = g_key_file_get_boolean(kf, "bandeja", "icono", NULL);
+        if (g_key_file_has_key(kf, "bandeja", "cerrar_a_la_bandeja", NULL))
+            prefs.close_to_tray = g_key_file_get_boolean(kf, "bandeja", "cerrar_a_la_bandeja", NULL);
         if (g_key_file_has_key(kf, "ecualizador", "prendido", NULL))
             prefs.eq_on = g_key_file_get_boolean(kf, "ecualizador", "prendido", NULL);
         {
@@ -105,6 +110,8 @@ prefs_save(void)
     g_key_file_set_boolean(kf, "ventana", "ecualizador", prefs.show_eq);
     g_key_file_set_boolean(kf, "ventana", "ecualizador_vertical", prefs.show_eq_v);
     g_key_file_set_boolean(kf, "ventana", "espectro", prefs.show_spectrum);
+    g_key_file_set_boolean(kf, "bandeja", "icono", prefs.show_tray);
+    g_key_file_set_boolean(kf, "bandeja", "cerrar_a_la_bandeja", prefs.close_to_tray);
     g_key_file_set_boolean(kf, "ecualizador", "prendido", prefs.eq_on);
     g_key_file_set_double_list(kf, "ecualizador", "bandas", prefs.eq, EQ_BANDS);
     g_key_file_set_double(kf, "sonido", "volumen", prefs.volume);

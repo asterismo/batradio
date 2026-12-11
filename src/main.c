@@ -18,14 +18,20 @@
 static void
 usage(const char *prog)
 {
-    g_print(_("Usage: %s [ADDRESS | FILE.m3u | FILE.pls | FILE.xspf ...]\n\n"
-              "Adds each station to the list and plays the last one.\n"), prog);
+    g_print(_("Usage: %s [OPTION] [ADDRESS | FILE.m3u | FILE.pls | FILE.xspf ...]\n\n"
+              "Adds each station to the list and plays the last one.\n"
+              "If BatRadio is already open, it does it there and brings its window to the front.\n\n"
+              "  --tray           start hidden in the system tray\n"
+              "  --new-instance   open another BatRadio, even if there is one\n"
+              "  -h, --help       this help\n"
+              "  -v, --version    the version\n"), prog);
 }
 
 int
 main(int argc, char **argv)
 {
-    int i, n = 0;
+    int      i, n = 0;
+    gboolean tray = FALSE;
 
     setlocale(LC_ALL, "");
     /* sin instalar (./batradio desde el código) usa las traducciones de ./locale */
@@ -46,7 +52,13 @@ main(int argc, char **argv)
             g_print("%s %s\n", BAT_NAME, BAT_VERSION);
             return 0;
         }
+        if (g_str_equal(argv[i], "--tray"))
+            tray = TRUE;
     }
+
+    /* ¿ya hay un BatRadio abierto? Entonces él se encarga, y este se va */
+    if (single_forward(argc, argv))
+        return 0;
 
     gtk_init(&argc, &argv);
     gst_init(&argc, &argv);
@@ -61,7 +73,10 @@ main(int argc, char **argv)
     gtk_window_set_default_icon_name(BAT_APP);
 
     prefs_load();
+    if (tray)
+        bat_start_hidden();
     bat_window_new();
+    single_listen();
     for (i = 1; i < argc; i++)
         if (argv[i][0] != '-')
             n = i;

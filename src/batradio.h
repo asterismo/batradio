@@ -14,7 +14,7 @@
 #define BAT_NAME    "BatRadio"
 #define BAT_APP     "batradio"
 #ifndef BAT_VERSION
-#define BAT_VERSION "0.4.0"
+#define BAT_VERSION "0.5.0"
 #endif
 #define BAT_USER_AGENT BAT_NAME "/" BAT_VERSION
 
@@ -149,6 +149,8 @@ typedef struct {
     gboolean mute;
     char    *last_uri;      /* la última radio que sonó */
     char    *last_dir;      /* la última carpeta de Abrir */
+    gboolean show_tray;     /* el ícono en la bandeja del sistema */
+    gboolean close_to_tray; /* cerrar la ventana la esconde en la bandeja */
     char    *rb_country;    /* buscador: el país (código), "" = todos, NULL = el del idioma */
     int      rb_order;      /* buscador: cómo ordenar */
 } BatPrefs;
@@ -188,6 +190,20 @@ void       logos_rename(const char *old_uri, const char *new_uri);
 GdkPixbuf *logos_decode(const char *data, gsize len);   /* NULL si no sirve de ícono */
 void       logos_put(const char *uri, GdkPixbuf *pb);
 
+/* ---- la bandeja del sistema (tray.c) --------------------------------- */
+
+void     tray_init(void);
+void     tray_set_visible(gboolean on);
+gboolean tray_embedded(void);            /* hay bandeja y el ícono está en ella */
+void     tray_update(const char *station, const char *title, const char *state,
+                     gboolean active, gboolean recording);
+
+/* ---- una sola ventana de BatRadio (single.c) --------------------------- */
+
+gboolean single_forward(int argc, char **argv);  /* TRUE: ya había una, se le pasó todo */
+void     single_listen(void);                    /* para que las siguientes nos encuentren */
+void     single_cleanup(void);
+
 /* ---- el buscador de Radio Browser (browser.c) ------------------------ */
 
 void browser_show(GtkWindow *parent);
@@ -197,6 +213,16 @@ void browser_list_changed(void);   /* para marcar las que ya están en la lista 
 
 void bat_window_new(void);
 void bat_open(const char *location, gboolean play);   /* argumentos, arrastrar */
+/* lo que usan la bandeja y la segunda instancia */
+GtkAction    *bat_action(const char *name);
+GtkTreeModel *bat_stations(void);
+const char   *bat_current_uri(void);
+void          bat_play_uri(const char *uri);
+void          bat_volume_step(double delta);
+gboolean      bat_window_shown(void);
+void          bat_window_hide(void);
+void          bat_present(const char *startup_id);
+void          bat_start_hidden(void);
 /* lo que usa el buscador */
 gboolean bat_has(const char *uri);
 void     bat_listen(const char *uri, const char *name, const char *genre,
