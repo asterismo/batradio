@@ -13,6 +13,7 @@
  * familia.
  */
 #include <string.h>
+#include <gdk/gdkx.h>
 #include "batradio.h"
 #include "tbstyle.h"
 
@@ -489,6 +490,8 @@ update_all(void)
     } else {
         gtk_window_set_title(GTK_WINDOW(W.win), BAT_NAME);
     }
+    tray_update(name, st == PS_PLAYING ? player_title(p) : NULL, state,
+                player_active(p), record_active());
     g_free(name);
     g_free(genre);
 }
@@ -638,6 +641,123 @@ bat_open(const char *location, gboolean play)
     playlist_free(pl);
     g_free(path);
     g_free(loc);
+}
+
+/* ---- lo que usan la bandeja y la segunda instancia ------------------ */
+
+static void set_volume(double v);
+
+static struct {
+    int      x, y;
+    gboolean have;            /* dónde estaba la ventana al esconderla */
+    gboolean start_hidden;    /* batradio --tray */
+} H;
+
+GtkAction *
+bat_action(const char *name)
+{
+    return act(name);
+}
+
+GtkTreeModel *
+bat_stations(void)
+{
+    return GTK_TREE_MODEL(W.store);
+}
+
+/* la que suena o la elegida para sonar (también la del buscador) */
+const char *
+bat_current_uri(void)
+{
+    return player_location(W.player);
+}
+
+void
+bat_play_uri(const char *uri)
+{
+    GtkTreeIter it;
+
+    if (stations_find(W.store, uri, &it)) {
+        select_iter(&it);
+        play_iter(&it);
+    }
+}
+
+void
+bat_volume_step(double delta)
+{
+    set_volume(prefs.volume + delta);
+}
+
+gboolean
+bat_window_shown(void)
+{
+    return gtk_widget_get_visible(W.win) &&
+           !(gdk_window_get_state(gtk_widget_get_window(W.win)) & GDK_WINDOW_STATE_ICONIFIED);
+}
+
+void
+bat_window_hide(void)
+{
+    if (!gtk_widget_get_visible(W.win))
+        return;
+    gtk_window_get_position(GTK_WINDOW(W.win), &H.x, &H.y);
+    H.have = TRUE;
+    if (W.paned)
+        prefs.paned = gtk_paned_get_position(GTK_PANED(W.paned));
+    prefs_save();
+    gtk_widget_hide(W.win);
+}
+
+/* Mostrar la ventana y traerla al frente: desde la bandeja, o porque se
+ * abrió BatRadio otra vez. Con el id de arranque del lanzador (si lo hay),
+ * el gestor de ventanas sabe que lo pidió el usuario y no la deja atrás. */
+void
+bat_present(const char *startup_id)
+{
+    if (!gtk_widget_get_visible(W.win)) {
+        if (H.have)
+            gtk_window_move(GTK_WINDOW(W.win), H.x, H.y);
+        gtk_widget_show(W.win);
+    }
+    gtk_window_deiconify(GTK_WINDOW(W.win));
+    if (startup_id && *startup_id) {
+        gtk_window_set_startup_id(GTK_WINDOW(W.win), startup_id);
+        gdk_notify_startup_complete_with_id(startup_id);
+    }
+    gtk_window_present_with_time(GTK_WINDOW(W.win),
+                                 gdk_x11_get_server_time(gtk_widget_get_window(W.win)));
+}
+
+void
+bat_start_hidden(void)
+{
+    H.start_hidden = TRUE;
+}
+
+/* batradio --tray: si a los 3 segundos no apareció la bandeja, la ventana */
+static gboolean
+show_if_no_tray(gpointer data)
+{
+    if (!tray_embedded())
+        bat_present(NULL);
+    return FALSE;
+}
+
+static void
+a_show_tray(GtkToggleAction *a, gpointer data)
+{
+    prefs.show_tray = gtk_toggle_action_get_active(a);
+    tray_set_visible(prefs.show_tray);
+    gtk_action_set_sensitive(act("CloseToTray"), prefs.show_tray);
+    prefs_save();
+}
+
+static void
+a_close_to_tray(GtkToggleAction *a, gpointer data)
+{
+    prefs.close_to_tray = gtk_toggle_action_get_active(a);
+    prefs_save();
 }
 
 /* ---- lo que usa el buscador de Radio Browser ----------------------- */
@@ -1265,6 +1385,7 @@ quit(void)
     prefs_save();
     record_stop();
     player_stop(W.player);
+    single_cleanup();
     gtk_main_quit();
 }
 
@@ -2213,6 +2334,8 @@ static const GtkToggleActionEntry toggles[] = {
     { "Record", GTK_STOCK_MEDIA_RECORD, N_("_Record"), "<control>R", N_("Record what is playing to a file, as it arrives"), G_CALLBACK(a_record), FALSE },
     { "ShowSpectrum", NULL, N_("_Spectrum"), "<control><alt>S", N_("The bars that move with the music"), G_CALLBACK(a_show_spectrum), TRUE },
     { "ShowEq", NULL, N_("_Equalizer"), "<control>E", N_("The 10-band graphic equalizer"), G_CALLBACK(a_show_eq), TRUE },
+    { "ShowTray", NULL, N_("Icon in the System _Tray"), NULL, N_("BatRadio in the system tray, with its menu: play, stop, change station"), G_CALLBACK(a_show_tray), TRUE },
+    { "CloseToTray", NULL, N_("C_losing the Window Keeps It in the Tray"), NULL, N_("Closing the window hides it and the radio keeps playing; Quit ends BatRadio"), G_CALLBACK(a_close_to_tray), TRUE },
 };
 
 static const GtkRadioActionEntry layouts[] = {
@@ -2250,6 +2373,7 @@ static const char *ui_xml =
 "   <menu action='LayoutMenu'><menuitem action='LayoutH'/><menuitem action='LayoutV'/></menu>"
 "   <separator/><menuitem action='ShowSpectrum'/><menuitem action='ShowEq'/>"
 "   <separator/><menuitem action='ToolbarCompact'/>"
+"   <separator/><menuitem action='ShowTray'/><menuitem action='CloseToTray'/>"
 "  </menu>"
 "  <menu action='HelpMenu'><menuitem action='Shortcuts'/><menuitem action='About'/></menu>"
 " </menubar>"
@@ -2608,10 +2732,15 @@ on_key_press(GtkWidget *win, GdkEventKey *ev, gpointer data)
     return FALSE;
 }
 
+/* Cerrar la ventana: si hay bandeja, BatRadio sigue ahí (y sonando);
+ * si no (WindowMaker sin bandeja, o se la apagó), sale. */
 static gboolean
 on_delete(GtkWidget *w, GdkEvent *ev, gpointer data)
 {
-    quit();
+    if (prefs.show_tray && prefs.close_to_tray && tray_embedded())
+        bat_window_hide();
+    else
+        quit();
     return TRUE;
 }
 
@@ -2754,7 +2883,20 @@ bat_window_new(void)
             valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(W.store), &it);
         }
     }
+    /* la bandeja */
+    gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(act("ShowTray")), prefs.show_tray);
+    gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(act("CloseToTray")), prefs.close_to_tray);
+    gtk_action_set_sensitive(act("CloseToTray"), prefs.show_tray);
+    tray_init();
+    if (prefs.show_tray)
+        tray_set_visible(TRUE);
+
     update_all();
-    gtk_widget_show(W.win);
     gtk_widget_grab_focus(W.list);
+    if (H.start_hidden && prefs.show_tray) {
+        gtk_widget_realize(W.win);
+        g_timeout_add_seconds(3, show_if_no_tray, NULL);
+    } else {
+        gtk_widget_show(W.win);
+    }
 }

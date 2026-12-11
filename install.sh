@@ -20,7 +20,7 @@ cd "$(dirname "$0")"
 # ---- datos de esta app -------------------------------------------------
 APP=batradio
 NAME=BatRadio
-PC_DEPS="gtk+-2.0 gstreamer-1.0 gstreamer-pbutils-1.0 libcurl json-glib-1.0"
+PC_DEPS="gtk+-2.0 gio-unix-2.0 gstreamer-1.0 gstreamer-pbutils-1.0 libcurl json-glib-1.0"
 DEB_PKGS="build-essential pkg-config gettext libgtk2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev libjson-glib-dev iso-codes gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
 SLACK_SBO=""        # lo que Slackware 15.0 no trae (SlackBuilds)
 MENU="Multimedia"

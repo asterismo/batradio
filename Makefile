@@ -6,7 +6,7 @@
 # (la de Slackware 15.0). Ver README.md, o usar ./install.sh, que hace todo.
 
 APP      = batradio
-VERSION  = 0.4.0
+VERSION  = 0.5.0
 
 PREFIX  ?= /usr/local
 BINDIR  ?= $(PREFIX)/bin
@@ -16,7 +16,7 @@ PKGDATADIR ?= $(DATADIR)/$(APP)
 DESTDIR ?=
 
 CC      ?= gcc
-PKGS     = gtk+-2.0 gstreamer-1.0 gstreamer-pbutils-1.0 libcurl json-glib-1.0
+PKGS     = gtk+-2.0 gio-unix-2.0 gstreamer-1.0 gstreamer-pbutils-1.0 libcurl json-glib-1.0
 CFLAGS  ?= -O2 -g
 # flags propias aparte, para que CFLAGS="..." desde un SlackBuild no las pise
 ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-unused-parameter \
@@ -32,7 +32,7 @@ ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 
 SRC = src/main.c src/tbstyle.c src/window.c src/player.c src/playlist.c src/fetch.c \
       src/stations.c src/prefs.c src/shortcuts.c src/spectrum.c src/equalizer.c \
-      src/record.c src/logos.c src/browser.c
+      src/record.c src/logos.c src/browser.c src/tray.c src/single.c
 OBJ = $(SRC:.c=.o)
 HDR = src/batradio.h src/tbstyle.h
 
